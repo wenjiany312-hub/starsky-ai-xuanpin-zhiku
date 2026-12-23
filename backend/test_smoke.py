@@ -1037,7 +1037,8 @@ def _calendar_handoff():
     events = client.get("/api/v1/calendar/events?site=JP&lead_days=110").json()
     assert all(e["window_status"] == "golden_sea" and e["order_deadline_date"] >= events["as_of"]
                for e in events["golden_events"])
-    event = events["events"][2]
+    # 按固定档期 ID 选择，避免跨午夜/换季导致 events 列表顺序变化引发误报
+    event = next(e for e in events["events"] if e["id"] == "jp-shin-seikatsu")
     body = {"site": "JP", "event_id": event["id"], "lead_days": 110, "verify_with_mcp": True}
     snapshot = {"fetched_at": "2001-01-01T08:00:00", "aba_keywords": [
         {"title_zh": "沥水垫", "keyword_market": "珪藻土 水切りマット", "keyword_en": "drying mat"}]}
