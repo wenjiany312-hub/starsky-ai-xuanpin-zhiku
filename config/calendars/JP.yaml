@@ -1,0 +1,257 @@
+site: JP
+label: 日本站 (JP)
+currency: JPY
+price_band_default: "¥2,400–¥5,800"
+events:
+  - id: jp-oshogatsu-fuyu
+    month: 1
+    approx_date: "01-10"
+    name: 新年初卖福袋 & 严冬防寒加湿季 (初売り・防寒乾燥対策)
+    type: season
+    lead_type: standard
+    scenes: [日本冬季室内干燥静音加湿, 窗玻璃结露吸水防霉, 足部办公保暖]
+    gift_audiences: [独居公寓族, 居家办公冷体质人群]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [直插 100V 交流电电器须日本 PSE 认证；优先选 USB 5V 低压或非电结构款]
+    directions:
+      - {zh: 窗户玻璃防结露吸水贴条与刮水收集刷, market: "結露吸水テープ 結露取りワイパー", en: "window condensation absorber scraper", gift_angle: "日本冬季温差结露痛点极强非电爆款"}
+      - {zh: 桌下折叠毛毡静音护腿保暖围挡/暖脚袋, market: "デスク下 足元 あったか フットウォーマー", en: "under desk foot warmer cosy pouch", gift_angle: "无电自发热蓄热棉安全免PSE"}
+      - {zh: 硅藻土软式速干浴室厨房吸水垫, market: "珪藻土 水切りマット バスマット ソフト", en: "soft diatomite bath dish drying mat", gift_angle: "不含石棉安全检测说明+可卷曲收纳"}
+    keyword_triplets:
+      holiday_kw: "冬 あったかグッズ 部屋"
+      gift_kw: "冷え性対策 プレゼント 女性"
+      scene_kw: "結露 カビ対策 窓 マンション"
+  - id: jp-valentine-kafun
+    month: 2
+    approx_date: "02-14"
+    name: 日本情人节 & 杉树花粉症防护启动 (バレンタイン・花粉対策)
+    type: holiday
+    lead_type: standard
+    scenes: [女性送男性/职场巧克力和实用小礼, 2月中旬日本全民花粉季室内晾衣防尘]
+    gift_audiences: [送男友/职场实用礼, 花粉过敏家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [不得使用医药部外品或医疗防病宣称，只描述物理防尘室内晾晒]
+    directions:
+      - {zh: 门框窗框免打孔室内折叠隐形晾衣架, market: "室内物干し 鴨居ハンガー 折りたたみ", en: "indoor door frame clothes drying hanger", gift_angle: "花粉季不敢户外晒衣刚需"}
+      - {zh: 男士极简薄款磁吸真皮零钱卡包礼盒, market: "フラグメントケース メンズ 本革 薄型", en: "slim leather card wallet coin pouch", gift_angle: "无现金化轻薄口袋礼盒装"}
+      - {zh: 手冲咖啡不锈钢免滤纸滴滤杯随行礼盒, market: "コーヒードリッパー ステンレス ギフト", en: "pour over coffee dripper gift set", gift_angle: "哑光黑日系礼盒"}
+    keyword_triplets:
+      holiday_kw: "バレンタイン プレゼント 実用的 男性"
+      gift_kw: "コーヒー好き ギフト おしゃれ"
+      scene_kw: "花粉対策 部屋干し 便利グッズ"
+  - id: jp-shin-seikatsu
+    month: 3
+    approx_date: "03-20"
+    name: 日本3–4月「新生活応援」搬家入职开学超级旺季
+    type: platform_mega
+    lead_type: heavy_holiday
+    scenes: [日本4月1日新学年与新员工入职，3月全国独居搬家、狭小公寓厨房卫浴垂直收纳大爆发]
+    gift_audiences: [独居新社会人 (一人暮らし), 大学新生, 搬家家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [日本公寓极爱磁吸墙面（浴室与冰箱侧壁多为钢板）及 15-20cm 夹缝尺寸精准标注]
+    directions:
+      - {zh: 浴室磁吸悬浮洗发水架与漱口杯肥皂架组, market: "マグネット バスルームラック 浮かせる収納", en: "magnetic bathroom wall organizer rack", gift_angle: "悬浮沥水防粉色水垢霉菌日站长青爆款"}
+      - {zh: 洗衣机冰箱侧壁磁吸折叠毛巾纸巾置物架, market: "洗濯機横 マグネット 収納ラック スリム", en: "magnetic washing machine side rack", gift_angle: "纯白雾面喷涂完美贴合无印/山崎极简风"}
+      - {zh: 水槽上方伸缩折叠不锈钢沥水架, market: "水切りラック シンク上 折りたたみ スリム", en: "roll up over sink dish drying rack", gift_angle: "解决日本迷你一字型厨房无台面切菜痛点"}
+    keyword_triplets:
+      holiday_kw: "新生活 一人暮らし 便利グッズ"
+      gift_kw: "就職祝い 引っ越し祝い プレゼント"
+      scene_kw: "狭いキッチン 洗面所 浮かせる収納"
+  - id: jp-golden-week-outdoor
+    month: 4
+    approx_date: "04-29"
+    name: 春季赏樱野餐 & 五一黄金周出游备战 (お花見・GW旅行キャンプ)
+    type: holiday
+    lead_type: standard
+    scenes: [樱花季公园便当野餐, 黄金周自驾单人露营 (ソロキャンプ) 与新干线旅行]
+    gift_audiences: [露营爱好者, 黄金周亲子出游家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [接触食品餐具便当盒在日本入境清关若大宗商业进口需注意食品卫生法材质合规]
+    directions:
+      - {zh: 超轻铝合金折叠迷你野餐露营小桌, market: "キャンプ テーブル コンパクト 折りたたみ", en: "ultralight folding mini picnic table", gift_angle: "收纳进帆布袋仅重600g赏樱露营两用"}
+      - {zh: 行李箱拉杆固定外挂随身折叠旅行包+杯托, market: "キャリーオンバッグ 折りたたみ ドリンクホルダー", en: "foldable carry on luggage tote cup holder", gift_angle: "解放双手新干线出游神器"}
+      - {zh: 车载遮光隐私磁吸侧窗帘车中泊套装, market: "車用 カーテン マグネット 車中泊 日除け", en: "magnetic car window privacy curtains", gift_angle: "日本流行的车中泊露营刚需"}
+    keyword_triplets:
+      holiday_kw: "ゴールデンウィーク 旅行 便利グッズ"
+      gift_kw: "ソロキャンプ ギア プレゼント"
+      scene_kw: "お花見 ピクニック コンパクト"
+  - id: jp-haha-no-hi
+    month: 5
+    approx_date: "05-10"
+    name: 日本母亲节 & 初夏防晒季 (母の日・UV紫外線対策)
+    type: holiday
+    lead_type: standard
+    scenes: [母亲节精致实用礼盒, 日本女性5月全面开启硬核物理防晒]
+    gift_audiences: [送妈妈/婆婆, 通勤骑车接娃女性]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [标注遮光率 100% / UPF50+ 须有真实面料检测依据，避免虚标被差评投诉]
+    directions:
+      - {zh: 超轻晴雨两用完全遮光折叠迷你遮阳伞礼盒, market: "日傘 完全遮光 折りたたみ 軽量 晴雨兼用", en: "uv blocking compact folding sun umbrella", gift_angle: "仅重160g放小手提包配母亲节花语礼盒"}
+      - {zh: 冰丝透气防紫外线宽檐可折叠遮阳帽带防风绳, market: "UVカット 帽子 レディース つば広 折りたたみ", en: "wide brim foldable uv sun hat", gift_angle: "骑自行车买菜吹不跑"}
+      - {zh: 肩颈指压按摩枕/木质气垫梳礼盒组, market: "母の日 プレゼント 実用的 リラックス", en: "wooden paddle hairbrush relax gift set", gift_angle: "附日语感谢卡包袱布风礼盒"}
+    keyword_triplets:
+      holiday_kw: "母の日 ギフト 実用的 おしゃれ"
+      gift_kw: "紫外線対策 UVカット 日傘 帽子"
+      scene_kw: "自転車 通勤 日焼け防止"
+  - id: jp-tsuyu-chichi
+    month: 6
+    approx_date: "06-21"
+    name: 日本梅雨防霉除湿季 & 父亲节 (梅雨対策・父の日)
+    type: holiday
+    lead_type: standard
+    scenes: [6月长达一个月梅雨季衣柜鞋柜防潮雨具收纳, 父亲节晚酌下酒杯具礼盒]
+    gift_audiences: [全国家庭除湿防霉, 送父亲 (お父さん)]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [防霉剂若含化学杀菌宣称受药机法限制，做物理吸湿硅胶/竹炭/磁吸伞架最稳]
+    directions:
+      - {zh: 玄关防盗门磁吸长短雨伞沥水收纳架, market: "傘立て マグネット 玄関ドア スリム", en: "magnetic front door umbrella holder", gift_angle: "上下分体可调间距解放日本狭窄玄关"}
+      - {zh: 衣柜可循环变色硅胶挂式除湿棒/鞋柜吸湿盒, market: "除湿剤 繰り返し使える クローゼット 靴箱", en: "reusable closet shoe dehumidifier", gift_angle: "免倒水晒干/烘干复用环保"}
+      - {zh: 父亲节锤目纹不锈钢真空保冷嗨棒啤酒杯木盒装, market: "父の日 プレゼント タンブラー 保冷 木箱", en: "hammered insulated beer tumbler wooden box", gift_angle: "桐木风礼盒日本送礼仪式感拉满"}
+    keyword_triplets:
+      holiday_kw: "梅雨 湿気 カビ対策 グッズ"
+      gift_kw: "父の日 ギフト 晩酌 タンブラー"
+      scene_kw: "玄関 傘収納 コンパクト"
+  - id: jp-prime-mousho
+    month: 7
+    approx_date: "07-15"
+    name: Amazon JP Prime Day & 猛暑酷暑降温季 (プライムデー・猛暑対策)
+    type: platform_mega
+    lead_type: standard
+    scenes: [日本酷暑通勤防中暑降温, 空调冷气节能循环, 夏日祭典花火大会]
+    gift_audiences: [电车通勤族, 户外运动学生, 养宠家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [锂电池手持风扇注意航空敏感货渠道与容量虚标红线]
+    directions:
+      - {zh: PCM 28度自然冻结冰感降温颈圈与保冷收纳袋, market: "クールリング アイスネックリング 保冷ポーチ", en: "pcm neck cooling tube pouch", gift_angle: "配铝箔保冷补冻包解决外出2小时融化痛点"}
+      - {zh: 婴儿车/遮阳伞夹式超轻静音降温小风扇, market: "日傘 クリップファン ベビーカー 扇風機", en: "clip on mini parasol stroller fan", gift_angle: "夹在遮阳伞杆直吹面部双手免持"}
+      - {zh: 接触冷感可机洗沙发凉席垫/宠物冰窝垫, market: "接触冷感 敷きパッド ペット ひんやりマット", en: "cooling touch sofa pet mat", gift_angle: "Q-max冷感值实测透气网底"}
+    keyword_triplets:
+      holiday_kw: "猛暑 熱中症対策 通勤 グッズ"
+      gift_kw: "夏 快適 ひんやり プレゼント"
+      scene_kw: "ベビーカー アウトドア 暑さ対策"
+  - id: jp-obon-bousai
+    month: 8
+    approx_date: "08-25"
+    name: 盂兰盆返乡季 & 9/1 防灾日家庭应急囤货 (お盆帰省・防災の日)
+    type: season
+    lead_type: standard
+    scenes: [8月中旬返乡省亲收纳, 9月1日日本防灾日（台风地震季）家家户户必查防灾包]
+    gift_audiences: [日本防灾意识家庭, 独居女性与老人家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [防灾应急厕所凝固剂、手摇太阳能灯在日本是高复购常青大类]
+    directions:
+      - {zh: 断水应急便携简易马桶凝固剂除臭袋 50 次套装, market: "簡易トイレ 非常用 防災 トイレセット", en: "emergency portable toilet coagulant kit", gift_angle: "A4书本大小塞书架15年长效保存"}
+      - {zh: 家具防地震倾倒免打孔顶天立地支撑杆对装, market: "家具転倒防止 突っ張り棒 耐震ストッパー", en: "earthquake furniture anti tip tension rod", gift_angle: "EVA大面积减震垫不伤公寓天花板"}
+      - {zh: 太阳能手摇多合一防灾照明收音充电宝应急灯, market: "防災ラジオ ソーラー 手回し LEDライト", en: "hand crank solar emergency lantern", gift_angle: "轻量化配防水防灾收纳袋"}
+    keyword_triplets:
+      holiday_kw: "防災グッズ セット 一人暮らし 家族"
+      gift_kw: "地震 台風 停電対策 備蓄"
+      scene_kw: "帰省 長距離ドライブ 車内快適"
+  - id: jp-keirou-no-hi
+    month: 9
+    approx_date: "09-21"
+    name: 日本敬老日银发礼赠 & 秋季露营黄金期 (敬老の日・秋キャンプ)
+    type: holiday
+    lead_type: standard
+    scenes: [9月第三个周一敬老日送祖父母健康助行/放大阅读/保暖实用礼, 秋高气爽最佳露营季]
+    gift_audiences: [送祖父母/高龄父母 (おじいちゃん・おばあちゃん), 秋季露营客]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [高龄辅具不可宣称医疗器械疗效]
+    directions:
+      - {zh: LED带灯大镜面免持桌面阅读放大镜礼盒, market: "ルーペ LEDライト付き スタンド 読書 敬老の日", en: "hands free led page magnifier stand", gift_angle: "看药盒说明书报纸不累手"}
+      - {zh: 药盒一周七天早中晚大容量分格防忘提醒收纳盒, market: "ピルケース 1週間 飲み忘れ防止 薬ケース", en: "weekly pill organizer large compartments", gift_angle: "单手轻按弹开适合老人手指力量"}
+      - {zh: 秋季露营焚火台防烫耐火手套与劈柴收纳帆布包, market: "キャンプ 耐熱グローブ 薪バッグ 帆布", en: "heat resistant campfire gloves log carrier", gift_angle: "加厚上蜡防水帆布硬朗质感"}
+    keyword_triplets:
+      holiday_kw: "敬老の日 プレゼント 70代 80代 実用的"
+      gift_kw: "祖父母 喜ぶ 健康 生活サポート"
+      scene_kw: "秋キャンプ 焚き火 ギア"
+  - id: jp-koromogae-halloween
+    month: 10
+    approx_date: "10-15"
+    name: 10月换季衣橱整理 (衣替え) & 万圣节派对
+    type: season
+    lead_type: standard
+    scenes: [日本传统10月1日全国换装「衣替え」衣柜抽屉大换血, 居家儿童万圣节小派对]
+    gift_audiences: [主妇衣橱整理, 亲子家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [绝对避开日本本土动漫游戏 IP（宝可梦/吉伊卡哇/三丽鸥/鬼灭等）仿款]
+    directions:
+      - {zh: 衣柜押入式带可视窗可叠放布艺钢架收纳箱组, market: "収納ボックス 布 折りたたみ 窓付き 衣装ケース", en: "foldable fabric storage box steel frame", gift_angle: "前开门免搬箱取衣适配日本押入壁橱深度"}
+      - {zh: 防滑无痕省空间裤架/裙架多层折叠衣架组, market: "ハンガー すべらない スラックスハンガー 省スペース", en: "non slip pants hangers space saving", gift_angle: "20支统一色调衣柜瞬间清爽"}
+      - {zh: 万圣节居家幽灵南瓜暖光挂毯灯串拍照背景布, market: "ハロウィン タペストリー 飾り付け 部屋", en: "halloween wall tapestry fairy lights", gift_angle: "日本公寓不占地面空间的墙面派对比大型摆件好卖10倍"}
+    keyword_triplets:
+      holiday_kw: "衣替え クローゼット 押入れ 収納"
+      gift_kw: "省スペース 整理整頓 グッズ"
+      scene_kw: "おうちハロウィン 壁面 飾り付け"
+  - id: jp-black-friday-winter
+    month: 11
+    approx_date: "11-26"
+    name: 日本亚马逊黑五 & 初冬暖桌防寒备战 (ブラックフライデー・冬支度)
+    type: platform_mega
+    lead_type: heavy_holiday
+    scenes: [黑五全年低价囤日用收纳与保暖寝具, 冬季玄关靴子与大衣挂放]
+    gift_audiences: [黑五囤货家庭, 怕冷居家办公人群]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [纺织寝具需如实标明克重与聚酯纤维/棉成分比例]
+    directions:
+      - {zh: 吸湿发热法兰绒穿戴式连帽毛毯居家袍 (着る毛布), market: "着る毛布 レディース メンズ ロング あったか", en: "wearable fleece blanket robe", gift_angle: "日本冬季省电费神器带手机口袋与束袖口"}
+      - {zh: 汤婆子注水/蓄热软绒保温袋被窝暖脚宝, market: "湯たんぽ カバー付き ふわふわ 保温", en: "hot water bottle plush cover warmer", gift_angle: "非电注水款零PSE门槛极受日本家庭信赖"}
+      - {zh: 伸缩立式鞋架长筒冬靴收纳撑套装, market: "シューズラック スリム 省スペース ブーツキーパー", en: "slim expandable shoe rack boot shaper", gift_angle: "解决冬季厚靴占满玄关痛点"}
+    keyword_triplets:
+      holiday_kw: "ブラックフライデー 狙い目 日用品 冬物"
+      gift_kw: "あったか ルームウェア 着る毛布"
+      scene_kw: "冬の節電 暖房 補助グッズ"
+  - id: jp-christmas-oosouji
+    month: 12
+    approx_date: "12-22"
+    name: 圣诞交换礼 & 日本年末全屋「大掃除」刚需季
+    type: holiday
+    lead_type: heavy_holiday
+    scenes: [圣诞精致小礼盒 (¥2500-¥4500), 12月下旬日本家家户户彻底擦洗油烟机浴室纱窗的年末大扫除]
+    gift_audiences: [情侣朋友圣诞互赠, 年末大扫除家庭主妇/主夫]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [清洁工具避免无依据除菌率宣称]
+    directions:
+      - {zh: 伸缩高处除尘静电鸡毛掸与纱窗两用免拆清洁刷, market: "網戸ワイパー ほこり取り モップ 伸縮 大掃除", en: "extendable duster window screen cleaner brush", gift_angle: "免拆纱窗湿刮干吸年末大扫除爆卖"}
+      - {zh: 浴室轨道缝隙硬毛刷与水垢抛光海绵清洁套装, market: "お風呂掃除 ブラシ 隙間掃除 大掃除セット", en: "grout crevice cleaning brush set", gift_angle: "L型弯头刷透推拉门死角"}
+      - {zh: 壁挂免占地北欧风圣诞树挂毯与松果LED灯组, market: "クリスマスツリー タペストリー LED 省スペース", en: "wall hanging christmas tree tapestry led", gift_angle: "专为日本小户型设计节后折成一本书大小"}
+    keyword_triplets:
+      holiday_kw: "クリスマスプレゼント 3000円 おしゃれ"
+      gift_kw: "年末 大掃除 便利グッズ 時短"
+      scene_kw: "一人暮らし 省スペース クリスマス飾り"
+  - id: jp-white-day
+    month: 3
+    approx_date: "03-14"
+    name: 白色情人节回礼 & 新生活预备季 (ホワイトデー・新生活)
+    type: holiday
+    lead_type: standard
+    scenes: [白色情人节回礼, 入职入学准备, 春季收纳]
+    gift_audiences: [送男友/老公, 新社会人, 新入学学生]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [礼盒设计避开热门动漫角色与品牌联名，食品接触品注意食品卫生法]
+    directions:
+      - {zh: 日式便当分隔餐具与防漏便当袋, market: "お弁当箱 仕切り 保温 ランチバッグ", en: "bento lunch box divided insulated bag", gift_angle: "微波炉适用+情侣对装"}
+      - {zh: 通勤防水帆布托特包与内胆收纳袋, market: "通勤 トートバッグ 防水 インナーバッグ", en: "waterproof commuter tote bag organizer", gift_angle: "A4文件夹+多隔层"}
+      - {zh: 白色情人节男款电动剃须护理礼盒, market: "ホワイトデー プレゼント メンズ グルーミング", en: "white day grooming gift set for men", gift_angle: "便携旅行装+礼盒丝带"}
+    keyword_triplets:
+      holiday_kw: "ホワイトデー プレゼント"
+      gift_kw: "新生活 応援 便利グッズ"
+      scene_kw: "通勤 収納 グッズ"
+  - id: jp-natsu-matsuri
+    month: 7
+    approx_date: "07-20"
+    name: 日本夏祭り & 花火大会防暑对策 (夏祭り・花火大会)
+    type: season
+    lead_type: standard
+    scenes: [浴衣外出防暑, 花火大会野餐垫, 祭典木屐与随身小物]
+    gift_audiences: [年轻女性, 亲子家庭, 祭典爱好者]
+    seasonality_hint: 纯节日强时效
+    ip_cautions: [祭典图案避免使用知名角色与神社专属纹样，便携风扇注意 PSE 标识]
+    directions:
+      - {zh: 便携挂脖冰感风扇与降温喷雾, market: "ネッククーラー 携帯扇風機 猛暑対策", en: "neck fan portable cooling mist", gift_angle: "静音续航+USB-C快充"}
+      - {zh: 花火大会防水防潮野餐垫, market: "レジャーシート 防水 花火大会", en: "waterproof picnic mat fireworks festival", gift_angle: "可折叠手提+防沙易擦"}
+      - {zh: 夏祭り手提木棉抽绳小袋, market: "夏祭り 巾着袋 和風 小物入れ", en: "japanese summer festival drawstring pouch", gift_angle: "和风印花+分区收纳"}
+    keyword_triplets:
+      holiday_kw: "夏祭り グッズ"
+      gift_kw: "花火大会 持ち物"
+      scene_kw: "猛暑対策 便利グッズ"

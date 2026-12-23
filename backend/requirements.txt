@@ -7,9 +7,12 @@ pyyaml>=6.0.1
 python-dotenv>=1.0.1
 python-multipart>=0.0.9
 openpyxl>=3.1.0
+beautifulsoup4>=4.12.0
 
 # 1688 整品归档（浏览器抓取）：不装也能跑选品，只是「1688 归档」功能不可用
 DrissionPage>=4.1.0
 
 # 仅打包用：make_mac_app.py 画 .app 图标；缺失时回退 assets/app_icon_mac.png
 pillow>=10.0.0
+
+tomli>=2; python_version < "3.11"

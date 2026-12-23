@@ -123,6 +123,8 @@ def discover_mcp_servers() -> Dict[str, Dict[str, Any]]:
             norm = _parse_server_spec(spec, "local")
             if norm:
                 norm["name"] = spec.get("name") or sid
+                if spec.get("imported_from"):
+                    norm["imported_from"] = spec["imported_from"]
                 if spec.get("connector"):
                     norm["connector"] = spec["connector"]
                 _add(sid, norm, override=True)
@@ -424,6 +426,14 @@ def _unwrap_content(result: Dict[str, Any]) -> Any:
     try:
         return json.loads(merged)
     except (json.JSONDecodeError, ValueError):
+        # 卖家精灵在主 JSON 后追加独立的迁移 notice。保留提示，不把整份数据退回文本。
+        try:
+            body, end = json.JSONDecoder().raw_decode(merged)
+            extra = json.loads(merged[end:].strip())
+            if isinstance(body, dict) and isinstance(extra, dict) and set(extra) == {"notice"}:
+                return {**body, "notice": extra["notice"]}
+        except (ValueError, RecursionError):
+            pass
         match = re.search(r"\{[\s\S]*\}", merged)
         if match:
             try:

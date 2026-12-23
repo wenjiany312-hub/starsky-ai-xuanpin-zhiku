@@ -29,7 +29,7 @@ from app.core.voc_source import ArcticShift, VocSourceError
 
 CONF_DIR = settings.BASE_DIR / "config" / "voc_categories"
 VOC_DIR = settings.STORAGE_DIR / "voc"
-VOC_DATA_DIR = settings.BASE_DIR.parent / "voc-data"
+VOC_DATA_DIR = settings.resolve_voc_data_dir()
 GENERAL_ID = "general-us"
 MONTH = 30 * 86400
 

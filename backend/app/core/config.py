@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     用户在界面里改的设置（模型 Key、角色模型、数据源开关）不在这里，见 settings_store.py。
     """
     APP_NAME: str = "AI 选品智库"
-    APP_VERSION: str = "3.0.1"
+    APP_VERSION: str = "4.1.0"
     API_V1_PREFIX: str = "/api/v1"
     DEBUG: bool = False
     SERVER_HOST: str = "127.0.0.1"
@@ -33,8 +33,75 @@ class Settings(BaseSettings):
 
     # 本地已有选品知识库候选路径（自动发现与挂接）
     # Mac 布局: 本项目位于 封装的MCP/AI选品智库，母库位于同级 封装的MCP/06-选品知识库
+    STARSKY_SELECTION_KB_PATH: str = ""
+    STARSKY_ADS_KB_PATH: str = ""
+    STARSKY_VOC_DATA_PATH: str = ""
     PRIMARY_SELECTION_KB_PATH: str = str((BASE_DIR.parent / "06-选品知识库").resolve())
     SECONDARY_SELECTION_KB_PATH: str = r"D:\06-星空的星球\11-Cursor\01-选品知识库"
+
+    def _stored_path(self, key: str) -> str:
+        try:
+            from app.core.jsonio import read_json
+            data = read_json(self.LOCAL_CONFIG_DIR / "settings.json", default={}) or {}
+            paths = data.get("paths") if isinstance(data, dict) else {}
+            return str((paths or {}).get(key) or "").strip()
+        except Exception:
+            return ""
+
+    def resolve_selection_kb_paths(self) -> List[Path]:
+        raw = [
+            self.STARSKY_SELECTION_KB_PATH.strip(),
+            self._stored_path("selection_kb_path"),
+            str(self.BASE_DIR.parent / "06-选品知识库"),
+            "/Volumes/Tool Disk/亚马逊日常/封装的MCP/06-选品知识库",
+            self.PRIMARY_SELECTION_KB_PATH,
+            self.SECONDARY_SELECTION_KB_PATH,
+        ]
+        out: List[Path] = []
+        seen = set()
+        for item in raw:
+            if not item:
+                continue
+            p = Path(item).expanduser()
+            key = str(p)
+            if key not in seen:
+                seen.add(key)
+                out.append(p)
+        return out
+
+    def resolve_ads_kb_paths(self) -> List[Path]:
+        raw = [
+            self.STARSKY_ADS_KB_PATH.strip(),
+            self._stored_path("ads_kb_path"),
+            str(self.BASE_DIR.parent / "04-广告知识库"),
+            "/Volumes/Tool Disk/亚马逊日常/封装的MCP/04-广告知识库",
+        ]
+        out: List[Path] = []
+        seen = set()
+        for item in raw:
+            if not item:
+                continue
+            p = Path(item).expanduser()
+            key = str(p)
+            if key not in seen:
+                seen.add(key)
+                out.append(p)
+        return out
+
+    def resolve_voc_data_dir(self) -> Path:
+        raw = [
+            self.STARSKY_VOC_DATA_PATH.strip(),
+            self._stored_path("voc_data_path"),
+            str(self.BASE_DIR.parent / "voc-data"),
+            "/Volumes/Tool Disk/亚马逊日常/封装的MCP/voc-data",
+        ]
+        for item in raw:
+            if not item:
+                continue
+            p = Path(item).expanduser()
+            if p.exists():
+                return p
+        return self.BASE_DIR.parent / "voc-data"
 
     # 模型网关（可被 config/local/settings.json 覆盖）
     DEEPSEEK_API_KEY: Optional[str] = None

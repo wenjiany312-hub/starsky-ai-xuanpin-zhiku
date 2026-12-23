@@ -1,0 +1,257 @@
+site: CA
+label: 加拿大站 (CA)
+currency: CAD
+price_band_default: "C$22–C$55"
+events:
+  - id: ca-deep-winter-car
+    month: 1
+    approx_date: "01-15"
+    name: 加拿大严冬防寒除雪 & 车载应急季 (Deep Winter & Auto Survival)
+    type: season
+    lead_type: standard
+    scenes: [零下20度车窗厚冰积雪清理, 玄关雪地靴融雪防水, 室内加湿保暖]
+    gift_audiences: [加拿大通勤车主, 铲雪独栋屋主]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [加拿大双语包装建议附英法双语核心安全提示]
+    directions:
+      - {zh: 加长伸缩旋转泡沫头汽车除雪刷破冰铲二合一, market: "snow brush and ice scraper extendable car", en: "snow brush and ice scraper extendable car", gift_angle: "EVA软刷头不伤车漆+耐零下40度防裂ABS"}
+      - {zh: 后备箱折叠应急铝合金雪铲与防滑脱困板包, market: "collapsible car snow shovel emergency kit", en: "collapsible car snow shovel emergency kit", gift_angle: "装进牛津布袋常备后备箱"}
+      - {zh: 特大号高边融雪泥水玄关橡胶靴托盘垫, market: "heavy duty rubber boot tray winter snow", en: "heavy duty rubber boot tray winter snow", gift_angle: "容积大不溢化雪盐水保护木地板"}
+    keyword_triplets:
+      holiday_kw: "canadian winter car emergency kit"
+      gift_kw: "practical winter commuter gift"
+      scene_kw: "entryway snow boot mud organizer"
+  - id: ca-valentines-family-day
+    month: 2
+    approx_date: "02-14"
+    name: 情人节 & 加拿大家庭日室内亲子周 (Valentine's & Family Day)
+    type: holiday
+    lead_type: standard
+    scenes: [情侣礼赠, 2月第三个周一加拿大 Family Day 寒冷周末室内桌游烘焙亲子时光]
+    gift_audiences: [伴侣, 室内亲子家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [儿童用品须符合加拿大 CCPSA 玩具安全法规]
+    directions:
+      - {zh: 定时香薰融蜡台灯居家温馨礼盒, market: "candle warmer lamp with timer dimmable", en: "candle warmer lamp with timer dimmable", gift_angle: "配双卤素灯泡北美标准插头"}
+      - {zh: 拼图收纳卷垫与分色分类托盘套装, market: "jigsaw puzzle mat roll up sorting trays", en: "jigsaw puzzle mat roll up sorting trays", gift_angle: "寒冬长周末家庭拼图不占餐桌"}
+      - {zh: 热可可/烘焙硅胶模具与保温马克杯礼盒, market: "insulated coffee mug gift set lid", en: "insulated coffee mug gift set lid", gift_angle: "礼盒丝带免包装直发"}
+    keyword_triplets:
+      holiday_kw: "valentines day gifts canada"
+      gift_kw: "family game night indoor activity gift"
+      scene_kw: "cozy winter cabin home decor"
+  - id: ca-spring-break-thaw
+    month: 3
+    approx_date: "03-18"
+    name: 春假南下度假旅行 & 融雪泥季宠护 (March Break & Spring Thaw)
+    type: season
+    lead_type: standard
+    scenes: [3月春假全家飞墨西哥/佛州阳光海滩旅行收纳, 融雪泥泞期遛狗洗爪]
+    gift_audiences: [March Break 度假家庭, 加拿大养狗家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [宠物清洁产品不作兽医杀菌功效宣称]
+    directions:
+      - {zh: 狗狗散步归家便携硅胶洗爪杯配吸水毛巾, market: "dog paw cleaner washer cup muddy paws", en: "dog paw cleaner washer cup muddy paws", gift_angle: "加拿大3-4月融雪泥浆遛狗刚需"}
+      - {zh: 家庭旅行护照夹防盗刷RFID卡包与行李牌套装, market: "rfid family passport holder travel wallet", en: "rfid family passport holder travel wallet", gift_angle: "4本护照同装+AirTag隐藏扣位"}
+      - {zh: 压缩旅行收纳袋与便携电子行李秤组合, market: "compression packing cubes luggage scale", en: "compression packing cubes luggage scale", gift_angle: "防超重费春假飞行必备"}
+    keyword_triplets:
+      holiday_kw: "march break family travel essentials"
+      gift_kw: "dog owner muddy spring gift"
+      scene_kw: "carry on suitcase packing organizer"
+  - id: ca-easter-indoor-seed
+    month: 4
+    approx_date: "04-12"
+    name: 复活节 & 室内育苗备耕季 (Easter & Indoor Seed Starting)
+    type: holiday
+    lead_type: standard
+    scenes: [复活节亲子篮子礼, 加拿大4月室外仍冷、园艺主都在室内窗台育苗]
+    gift_audiences: [亲子家庭, 北方园艺种植爱好者]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [严禁夹带任何植物种子出口清关！只卖空育苗盒、标签、工具]
+    directions:
+      - {zh: 加高透明保湿盖硅胶底易脱模室内育苗盘套装, market: "seed starter trays silicone bottom dome", en: "seed starter trays silicone bottom dome", gift_angle: "软硅胶底一按脱苗不伤根可多年复用"}
+      - {zh: 复活节毛绒兔耳提篮与彩蛋手工涂鸦套装, market: "easter basket kids plush organizer", en: "easter basket kids plush organizer", gift_angle: "无毒可水洗彩笔亲子互动"}
+      - {zh: 换季冬衣羽绒服挂式防尘真空压缩收纳袋, market: "hanging vacuum storage bags winter coats", en: "hanging vacuum storage bags winter coats", gift_angle: "专为加拿大厚重鹅绒服省70%衣柜空间"}
+    keyword_triplets:
+      holiday_kw: "easter basket stuffers kids canada"
+      gift_kw: "indoor seed starting gardening kit"
+      scene_kw: "heavy winter coat closet storage"
+  - id: ca-victoria-day-mothers
+    month: 5
+    approx_date: "05-18"
+    name: 母亲节 & 维多利亚日露营木屋开季 (Mother's Day & Victoria Day May Two-Four)
+    type: holiday
+    lead_type: standard
+    scenes: [母亲节送礼, 5月下旬 Victoria Day 长周末标志着加拿大全民开启湖畔度假木屋 (Cottage) 与露营季]
+    gift_audiences: [送妈妈, Cottage 湖畔木屋业主, 露营划船客]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [防蚊防黑蝇物理头网面罩极畅销，避开未注册驱虫剂化学宣称]
+    directions:
+      - {zh: 磁吸防蚊门帘适配加拿大木屋露台推拉门, market: "magnetic screen door heavy duty mesh", en: "magnetic screen door heavy duty mesh", gift_angle: "加密防加拿大春季微小黑蝇 (Blackflies)"}
+      - {zh: 母亲节园艺工具围裙与不锈钢保温红酒杯礼盒, market: "gardening gifts for mom tool tote", en: "gardening gifts for mom tool tote", gift_angle: "帆布多口袋耐磨立式手提包"}
+      - {zh: 户外折叠篝火烤棉花糖伸缩叉与野餐防潮毯组, market: "campfire roasting sticks smores kit", en: "campfire roasting sticks smores kit", gift_angle: "彩色木柄区分不烫手配帆布收纳袋"}
+    keyword_triplets:
+      holiday_kw: "victoria day cottage camping essentials"
+      gift_kw: "mothers day gifts canada"
+      scene_kw: "lake house patio bug protection"
+  - id: ca-fathers-outdoor
+    month: 6
+    approx_date: "06-21"
+    name: 父亲节 & 钓鱼皮划艇户外季 (Father's Day & Fishing Paddle)
+    type: holiday
+    lead_type: standard
+    scenes: [父亲节烧烤/钓鱼/车库工具礼, 湖泊皮划艇浆板水上活动]
+    gift_audiences: [送爸爸, 垂钓与皮划艇爱好者]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [救生衣属严管安全装备勿碰，做防水干袋与鱼具收纳盒零门槛高毛利]
+    directions:
+      - {zh: 皮划艇漂流 20L 卷口防水干袋配防水手机袋组, market: "waterproof dry bag backpack kayaking", en: "waterproof dry bag backpack kayaking", gift_angle: "高频热压PVC配双肩背带与漂浮手机套"}
+      - {zh: 钓鱼路亚钳剪控鱼器斜挎工具包父亲节礼盒, market: "fishing tool kit pliers tackle sling bag", en: "fishing tool kit pliers tackle sling bag", gift_angle: "防海水腐蚀涂层配防丢失手绳"}
+      - {zh: 烧烤铸铁压肉锤与长柄不锈钢烤网清洁刷套装, market: "bristle free grill brush burger press", en: "bristle free grill brush burger press", gift_angle: "无掉毛钢丝隐患螺旋安全刮刷（加拿大极重视防钢丝误食！）"}
+    keyword_triplets:
+      holiday_kw: "fathers day gifts for dad fishing bbq"
+      gift_kw: "cottage lake kayaking accessories"
+      scene_kw: "safe bristle free bbq grill tools"
+  - id: ca-canada-day-prime
+    month: 7
+    approx_date: "07-01"
+    name: 7/1 加拿大国庆日 & Prime Day 盛夏大促 (Canada Day & Prime Day)
+    type: platform_mega
+    lead_type: standard
+    scenes: [7/1 红白枫叶户外聚会, 盛夏国家公园徒步露营, Prime Day 家庭大促]
+    gift_audiences: [露营徒步客, 后院派对家庭, 宠物消暑]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [避免未经授权的加拿大奥运队或国家公园官方徽标]
+    directions:
+      - {zh: 折叠便携太阳能露营串灯卷尺收纳营地灯, market: "retractable camping string lights lantern", en: "retractable camping string lights lantern", gift_angle: "手摇10秒收回10米灯带不打结"}
+      - {zh: 车载与露营折叠便携车载冰箱架/保温冰包软箱, market: "collapsible soft cooler bag leakproof", en: "collapsible soft cooler bag leakproof", gift_angle: "保冷24小时折叠塞行李箱"}
+      - {zh: 大型犬户外折叠高架透气行军凉床配遮阳棚, market: "elevated dog bed outdoor canopy", en: "elevated dog bed outdoor canopy", gift_angle: "离地防潮透气特斯林网布"}
+    keyword_triplets:
+      holiday_kw: "canada day backyard party outdoor"
+      gift_kw: "summer camping hiking gear"
+      scene_kw: "portable patio tent lighting"
+  - id: ca-back-to-school
+    month: 8
+    approx_date: "08-22"
+    name: 加拿大返校季 & 大学公寓收纳 (Back to School CA)
+    type: season
+    lead_type: standard
+    scenes: [9月初劳工节后加拿大全国开学，8月中下旬为书包便当与大学宿舍采购最高峰]
+    gift_audiences: [中小学生家长, 大学住宿生]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [儿童水杯饭盒标明 BPA-Free 须有材质检测报告备查]
+    directions:
+      - {zh: 儿童防漏保温汤罐与分格便当餐包组, market: "insulated food jar bento lunch box kids", en: "insulated food jar bento lunch box kids", gift_angle: "适配加拿大冷天带热汤意面午餐习惯"}
+      - {zh: 衣柜门后悬挂式多层鞋架与帽子围巾收纳挂袋, market: "over the door organizer pantry closet", en: "over the door organizer pantry closet", gift_angle: "防倾斜底板承重不晃动"}
+      - {zh: 符合人体工学的笔记本铝合金折叠散热增高支架, market: "adjustable laptop stand aluminum desk", en: "adjustable laptop stand aluminum desk", gift_angle: "稳固阻尼转轴配防滑硅胶"}
+    keyword_triplets:
+      holiday_kw: "back to school lunch box backpack ca"
+      gift_kw: "university dorm room storage"
+      scene_kw: "kids hot lunch thermos container"
+  - id: ca-fall-cottage-close
+    month: 9
+    approx_date: "09-20"
+    name: 入秋庭院封存收纳 & 枫叶季徒步 (Fall Prep & Patio Closing)
+    type: season
+    lead_type: standard
+    scenes: [加拿大入冬早，9月底开始给户外家具烧烤炉套防雪罩、收纳水管]
+    gift_audiences: [独栋带院屋主, 秋季赏枫徒步客]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [户外防雪罩如实标注 600D 牛津布与防水压胶工艺]
+    directions:
+      - {zh: 重型抗寒防撕裂户外庭院桌椅与烧烤炉防雪保护罩, market: "patio furniture covers waterproof winter", en: "patio furniture covers waterproof winter", gift_angle: "防风卡扣腿带+透气孔防内部凝水发霉"}
+      - {zh: 落叶收集大容量自立式防刮编织庭院垃圾袋对装, market: "heavy duty garden waste bags collapsible", en: "heavy duty garden waste bags collapsible", gift_angle: "自带塑料撑圈撑开单人轻松扫枫叶"}
+      - {zh: 登山杖折叠超轻铝制防滑雪托徒步对杖, market: "collapsible trekking poles hiking lightweight", en: "collapsible trekking poles hiking lightweight", gift_angle: "软木吸汗手柄配泥托雪托"}
+    keyword_triplets:
+      holiday_kw: "winterize patio grill cover heavy duty"
+      gift_kw: "fall maple hiking gear canada"
+      scene_kw: "yard leaf cleanup storage bag"
+  - id: ca-thanksgiving-halloween
+    month: 10
+    approx_date: "10-12"
+    name: 加拿大感恩节 (10月第二周一！) & 万圣节 (CA Thanksgiving & Halloween)
+    type: holiday
+    lead_type: heavy_holiday
+    scenes: [注意：加拿大感恩节在10月上旬，比美国早一个半月！紧接着10月底万圣节户外寒冷需保暖变装]
+    gift_audiences: [家庭感恩节晚宴主厨, 万圣节亲子家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [感恩节餐桌烘焙品须在8月初发海运才能赶上加拿大10月初节点！]
+    directions:
+      - {zh: 感恩节秋季枫叶桌旗餐垫与肉类电子探针温度计, market: "instant read meat thermometer turkey cooking", en: "instant read meat thermometer turkey cooking", gift_angle: "磁吸贴冰箱+大屏背光烤火鸡必买"}
+      - {zh: 万圣节防水防冻前院充气/发光地插装饰, market: "outdoor halloween decorations waterproof", en: "outdoor halloween decorations waterproof", gift_angle: "耐加拿大10月底低温雨雪线材"}
+      - {zh: 派对自助餐折叠硅胶电热暖菜板, market: "food warming mat electric foldable", en: "food warming mat electric foldable", gift_angle: "从10月感恩节一路卖到12月圣诞跨年"}
+    keyword_triplets:
+      holiday_kw: "thanksgiving dinner hosting table decor"
+      gift_kw: "kitchen roasting baking gadget gift"
+      scene_kw: "halloween porch outdoor lights"
+  - id: ca-black-friday-winter-home
+    month: 11
+    approx_date: "11-27"
+    name: 加拿大黑五网一 & 极寒居家保暖礼赠 (BFCM & Cozy Winter)
+    type: platform_mega
+    lead_type: heavy_holiday
+    scenes: [黑五全年采购高峰, 窗户贴膜防寒保温, 圣诞礼品集中下单]
+    gift_audiences: [全国家庭黑五购物客, 老房防风节能屋主]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [插电加热毯在加拿大严查 CSA/cUL 认证，无认证坚决做非电保暖款]
+    directions:
+      - {zh: 窗户热缩透明防寒隔热密封膜套装与门底挡风条, market: "window insulation kit winter draft stopper", en: "window insulation kit winter draft stopper", gift_angle: "吹风机一吹平整透光立省取暖费"}
+      - {zh: 加厚羊羔绒穿戴式懒人连帽毛毯礼盒, market: "wearable blanket hoodie sherpa oversized", en: "wearable blanket hoodie sherpa oversized", gift_angle: "非电保暖零认证风险黑五圣诞通杀"}
+      - {zh: 狗狗冬季防水反光加绒保暖防雪狗衣与护爪靴, market: "dog winter coat waterproof dog boots", en: "dog winter coat waterproof dog boots", gift_angle: "防融雪盐灼伤狗爪刚需"}
+    keyword_triplets:
+      holiday_kw: "black friday deals canada gifts"
+      gift_kw: "cozy winter warmth gift for her him"
+      scene_kw: "home window door draft insulation"
+  - id: ca-christmas-boxing-day
+    month: 12
+    approx_date: "12-25"
+    name: 圣诞节 & 12/26 加拿大传统节礼日大促 (Christmas & Boxing Day)
+    type: holiday
+    lead_type: heavy_holiday
+    scenes: [圣诞树下全家礼物, 圣诞袜小礼, 12/26 Boxing Day 加拿大传统清仓与收纳换新周]
+    gift_audiences: [全家老少, 同事朋友交换礼物 (C$20-C$40)]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [注意加拿大邮政年底偶发延误，全部走 FBA 仓保障 Prime 圣诞节前送达标]
+    directions:
+      - {zh: 圣诞倒数24天主题惊喜礼盒与可填式木质倒数屋, market: "christmas advent calendar wooden reusable", en: "christmas advent calendar wooden reusable", gift_angle: "暖光木雕抽屉式每年传承使用"}
+      - {zh: 磁吸双子分离式充电暖手宝圣诞礼盒, market: "rechargeable hand warmers gift box", en: "rechargeable hand warmers gift box", gift_angle: "冰球场边观赛家长与滑雪客最爱"}
+      - {zh: 加厚防水圣诞花环与礼盒包装纸立式收纳袋, market: "gift wrap organizer storage bag christmas", en: "gift wrap organizer storage bag christmas", gift_angle: "Boxing Day 后收纳整卷包装纸丝带剪刀"}
+    keyword_triplets:
+      holiday_kw: "christmas stocking stuffers canada"
+      gift_kw: "hockey parent skier warming gift"
+      scene_kw: "holiday wrapping wreath storage"
+  - id: ca-family-day-indoor
+    month: 2
+    approx_date: "02-17"
+    name: 加拿大家庭日长周末 & 室内亲子暖居季 (Family Day Weekend)
+    type: holiday
+    lead_type: standard
+    scenes: [家庭日亲子活动, 冬季室内收纳, 居家运动游戏]
+    gift_audiences: [有娃家庭, 冬季居家人群, 祖孙同住家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [儿童玩具注意 Health Canada 与 CPSIA 要求，避免小零件窒息风险]
+    directions:
+      - {zh: 室内亲子投掷沙包与可折叠游戏垫, market: "kids indoor game bean bag toss mat", en: "kids indoor game bean bag toss mat", gift_angle: "防滑底布+收纳袋"}
+      - {zh: 冬季玄关防滑吸水地垫与雪盐收纳托盘, market: "winter boot mat snow salt tray entryway", en: "winter boot mat snow salt tray entryway", gift_angle: "可拆洗速干+防漏围边"}
+      - {zh: 家庭桌游收纳架与卡牌整理盒, market: "board game storage rack card organizer", en: "board game storage rack card organizer", gift_angle: "可叠放木质+标签卡"}
+    keyword_triplets:
+      holiday_kw: "family day weekend activities"
+      gift_kw: "indoor family games canada"
+      scene_kw: "winter home organization"
+  - id: ca-boxing-day-sales
+    month: 12
+    approx_date: "12-26"
+    name: 加拿大节礼日清仓 & 冬季囤货季 (Boxing Day Winter Sales)
+    type: platform_mega
+    lead_type: standard
+    scenes: [节后采购清仓, 极寒保暖升级, 新年健康计划]
+    gift_audiences: [冬季户外通勤族, 囤货家庭, 健身人群]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [清仓文案避免商标侵权，电热类产品须有 CSA/UL 认证标识]
+    directions:
+      - {zh: 车载除雪刮冰铲与车顶雪刷, market: "car snow brush ice scraper heavy duty", en: "car snow brush ice scraper heavy duty", gift_angle: "伸缩长柄+可拆卸毛刷"}
+      - {zh: 冬季室内加湿器与防干裂家居套装, market: "cool mist humidifier bedroom dry winter", en: "cool mist humidifier bedroom dry winter", gift_angle: "静音夜灯+精油盒"}
+      - {zh: 新年健身弹力带与居家训练套装, market: "home workout resistance band set new year", en: "home workout resistance band set new year", gift_angle: "收纳袋+训练指南"}
+    keyword_triplets:
+      holiday_kw: "boxing day sales canada"
+      gift_kw: "winter essentials canada"
+      scene_kw: "new year home fitness"

@@ -1,0 +1,257 @@
+site: AU
+label: 澳洲站 (AU · 南半球反季节)
+currency: AUD
+price_band_default: "A$25–A$65"
+events:
+  - id: au-back-to-school-summer
+    month: 1
+    approx_date: "01-26"
+    name: 澳洲国庆日烧烤 & 1月底新学年大返校季 (Australia Day & Back to School)
+    type: season
+    lead_type: heavy_holiday
+    scenes: [南半球1月正值盛夏35度高温！1月底是澳洲全年最重要的一学年开学季（不是9月！）]
+    gift_audiences: [澳洲中小学生家长, 海滩烧烤家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [澳洲返校午饭盒极讲究冰袋保冷防变质；严禁仿冒澳洲热门 Smiggle/Bbox 外观专利]
+    directions:
+      - {zh: 内置可冷冻凝胶层儿童防漏分格保冷便当袋与饭盒, market: "insulated lunch bag freezable bento kids", en: "insulated lunch bag freezable bento kids", gift_angle: "解决澳洲1-2月酷暑学校书包无冰箱午饭变质痛点"}
+      - {zh: 宽檐护颈防紫外线UPF50+速干儿童遮阳桶帽/沙滩帐篷, market: "pop up beach shade tent uv protection", en: "pop up beach shade tent uv protection", gift_angle: "澳洲学校奉行 No Hat No Play 硬规"}
+      - {zh: 汽车前挡反光折叠遮阳伞挡 (耐澳洲强紫外线款), market: "car windscreen sun shade umbrella australia", en: "car windscreen sun shade umbrella australia", gift_angle: "加厚钛银涂层防方向盘烫手"}
+    keyword_triplets:
+      holiday_kw: "back to school lunch box australia"
+      gift_kw: "summer beach camping family gear"
+      scene_kw: "kids sun safe insulated drink bottle"
+  - id: au-valentines-late-summer
+    month: 2
+    approx_date: "02-14"
+    name: 盛夏情人节海滩野餐礼赠 (Summer Valentine's AU)
+    type: holiday
+    lead_type: standard
+    scenes: [南半球情人节是盛夏户外日落野餐与海滩约会，而非欧美冬夜壁炉]
+    gift_audiences: [情侣伴侣, 户外野餐爱好者]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [插墙电源产品在澳洲须 SAA / RCM 认证与澳规八字扁插，优先无电或 USB 款]
+    directions:
+      - {zh: 折叠便携户外草坪插地/桌面两用红酒野餐小圆桌, market: "portable wooden wine picnic table folding", en: "portable wooden wine picnic table folding", gift_angle: "自带4个高脚杯卡槽海滩草地不倒酒"}
+      - {zh: 防沙超大速干波西米亚风沙滩野餐毯配皮提手, market: "sand free beach blanket oversized picnic", en: "sand free beach blanket oversized picnic", gift_angle: "夏日日落约会拍照出片礼盒"}
+      - {zh: 永生花首饰收纳盒与旅行迷你首饰包礼盒, market: "preserved rose jewellery box gift her", en: "preserved rose jewellery box gift her", gift_angle: "防潮密封适合沿海城市"}
+    keyword_triplets:
+      holiday_kw: "valentines day gifts australia"
+      gift_kw: "romantic beach sunset picnic set"
+      scene_kw: "outdoor wine cheese platter table"
+  - id: au-autumn-camping-easter
+    month: 3
+    approx_date: "03-28"
+    name: 秋季四驱越野露营季启动 (4WD Caravan & Autumn Outdoors)
+    type: season
+    lead_type: standard
+    scenes: [3–4月澳洲天气转凉爽，迎来全年最火的四驱越野露营 (4WD Touring) 与复活节四天连假露营潮]
+    gift_audiences: [澳洲 4WD 越野与房车露营客, 户外家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [澳洲海关生物安全检疫 (Biosecurity) 极严：严禁未处理原木、树皮、植物种子与羽毛制品！竹木件须精加工清漆封层]
+    directions:
+      - {zh: 四驱车后备箱重型折叠分类收纳箱带木纹桌板盖, market: "collapsible car boot organiser camping crate", en: "collapsible car boot organiser camping crate", gift_angle: "塑料箱体+PP盖板避开原木检疫且可当营地边桌"}
+      - {zh: 房车露营防风折叠防沙营地地席与重型荧光地钉组, market: "camping mat outdoor awning groundsheet", en: "camping mat outdoor awning groundsheet", gift_angle: "透沙不存尘赤脚踩舒适"}
+      - {zh: 头灯与磁吸露营工作灯USB快充防水双装, market: "rechargeable led headlamp camping work light", en: "rechargeable led headlamp camping work light", gift_angle: "挥手感应夜间搭帐篷钓鱼解放双手"}
+    keyword_triplets:
+      holiday_kw: "easter camping 4wd accessories au"
+      gift_kw: "caravan motorhome storage organiser"
+      scene_kw: "outback touring campsite setup"
+  - id: au-easter-school-holidays
+    month: 4
+    approx_date: "04-12"
+    name: 复活节学校假期 & 秋季换季收纳 (Easter Holidays & Home Tidy)
+    type: holiday
+    lead_type: standard
+    scenes: [两周秋季学校长假自驾哄娃, 夏装泳衣收纳与秋被取出]
+    gift_audiences: [自驾出游家庭, 居家整理主妇]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [绝对禁止含纽扣电池且无螺丝锁死电池仓的产品（澳洲 ACCC 纽扣电池强制法规全球最严！）]
+    directions:
+      - {zh: 儿童汽车安全座椅侧边零食水杯画板旅行托盘, market: "kids car travel tray lap desk road trip", en: "kids car travel tray lap desk road trip", gift_angle: "澳洲城市间动辄几百公里自驾刚需"}
+      - {zh: 床底带滚轮/拉手可视窗防尘换季床品收纳扁箱组, market: "under bed storage containers clothes bags", en: "under bed storage containers clothes bags", gift_angle: "三面拉链高度15cm轻松推进低矮床底"}
+      - {zh: 厨房旋转调料盘与水槽下双层抽拉置物架, market: "under sink organiser sliding basket 2 tier", en: "under sink organiser sliding basket 2 tier", gift_angle: "L型避开下水管设计"}
+    keyword_triplets:
+      holiday_kw: "easter road trip activities kids"
+      gift_kw: "pantry bathroom under sink storage"
+      scene_kw: "autumn wardrobe linen organiser"
+  - id: au-mothers-day-winter-prep
+    month: 5
+    approx_date: "05-10"
+    name: 澳洲母亲节 & 南半球入冬保暖启动 (Mother's Day & Winter Cosy)
+    type: holiday
+    lead_type: standard
+    scenes: [5月澳洲进入深秋初冬！母亲节送温暖羊羔绒毛毯/泡澡放松/保温杯礼盒正当时（与北美5月入夏完全相反！）]
+    gift_audiences: [送澳洲妈妈 (Mum), 怕冷居家女性]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [反季节红利：正好消化北半球冬季成熟的保暖供应链产能！]
+    directions:
+      - {zh: 母亲节穿戴式超柔保暖连帽毯礼盒 (Oodie平替非侵权纯色款), market: "oversized wearable blanket hoodie mum gift", en: "oversized wearable blanket hoodie mum gift", gift_angle: "避开 Oodie 商标词，做华夫格/丝带礼盒款5月起爆卖"}
+      - {zh: 门缝防寒隔音挡风条（悉尼墨尔本老房无双层玻璃冬季漏风严重）, market: "door draught stopper bottom seal strip", en: "door draught stopper bottom seal strip", gift_angle: "5-8月澳洲整个冬季持续出单"}
+      - {zh: 不锈钢茶漏保温随行杯与记忆棉居家棉拖礼盒, market: "mothers day gift box cosy mug slippers", en: "mothers day gift box cosy mug slippers", gift_angle: "使用英式拼写 Mum"}
+    keyword_triplets:
+      holiday_kw: "mothers day gifts for mum australia"
+      gift_kw: "winter cosy pamper gift her"
+      scene_kw: "home draught cold weather proofing"
+  - id: au-eofys-winter-peak
+    month: 6
+    approx_date: "06-20"
+    name: 澳洲财年末大促 (EOFYS · 6/30前) & 南半球隆冬高峰
+    type: platform_mega
+    lead_type: standard
+    scenes: [6月30日是澳洲财年截止日，6月全月居家办公设备抵税采购潮 + 南半球冬季防雨除湿最高峰]
+    gift_audiences: [居家办公抵税采购白领 (WFH Tax Deductible), 墨尔本/塔州冬季寒冷家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [办公支架配件属于澳洲6月报税季 WFH 热门抵扣品类]
+    directions:
+      - {zh: 双屏显示器增高收纳桌面架与人体工学腕托套装, market: "dual monitor stand riser desk organiser", en: "dual monitor stand riser desk organiser", gift_angle: "精准卡位6月 EOFYS 居家办公升级潮"}
+      - {zh: 室内折叠多层翼式晾衣架与暖风干衣罩（非电款）, market: "foldable indoor clothes airer drying rack", en: "foldable indoor clothes airer drying rack", gift_angle: "澳洲冬季多雨无暖气室内晾衣刚需"}
+      - {zh: 注水防爆加厚绒套暖水袋腰腹保暖带套装, market: "long hot water bottle wearable belt cover", en: "long hot water bottle wearable belt cover", gift_angle: "绑腰暖背办公追剧两用（核对澳洲 AS 1982 暖水袋规范）"}
+    keyword_triplets:
+      holiday_kw: "end of financial year home office deals"
+      gift_kw: "winter indoor laundry drying rack"
+      scene_kw: "ergonomic wfh desk setup accessories"
+  - id: au-prime-day-midwinter
+    month: 7
+    approx_date: "07-15"
+    name: Amazon AU Prime Day (冬季反季大促) & 圣诞七月派对 (Christmas in July)
+    type: platform_mega
+    lead_type: standard
+    scenes: [7月 Prime Day 在澳洲买的是冬被保暖、宠物冬窝与滑雪装备，另有澳洲特色 Christmas in July 冬日聚餐]
+    gift_audiences: [澳洲 Prime 会员家庭, 养宠家庭, 雪山滑雪度假客]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [再次发挥北半球淡季闲置冬品供应链反季卖澳洲的优势]
+    directions:
+      - {zh: 宠物加厚舒棉绒舒缓圆形猫狗保暖冬窝可拆洗款, market: "calming dog bed washable plush winter", en: "calming dog bed washable plush winter", gift_angle: "防滑牛津底+拉链可拆内胆机洗"}
+      - {zh: 滑雪防水触屏保暖手套与防雾磁吸雪镜收纳盒, market: "ski gloves waterproof touchscreen thermal", en: "ski gloves waterproof touchscreen thermal", gift_angle: "7-8月澳洲雪季高峰"}
+      - {zh: 真空压缩换季毛毯收纳袋与除湿挂袋组合, market: "vacuum storage bags doona blankets", en: "vacuum storage bags doona blankets", gift_angle: "澳洲人称棉被为 Doona，埋词加上 doona 转化极高"}
+    keyword_triplets:
+      holiday_kw: "winter pet bed doona storage au"
+      gift_kw: "snow trip ski accessories family"
+      scene_kw: "christmas in july dinner hosting"
+  - id: au-spring-clean-early
+    month: 8
+    approx_date: "08-22"
+    name: 澳洲早春大扫除 & 9月初父亲节备战 (Early Spring & Father's Day Prep)
+    type: season
+    lead_type: standard
+    scenes: [注意：澳洲父亲节在 9 月第一个周日（不是6月！），8月下旬即为父亲节送礼搜索成交最高峰！]
+    gift_audiences: [送澳洲老爸 (Dad), 早春换季清洁家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [务必在6月底前备货入仓以吃透8月中下旬澳洲父亲节峰值]
+    directions:
+      - {zh: 澳洲父亲节烧烤肉类无线/探针温度计与烤具箱, market: "fathers day gifts dad bbq meat thermometer", en: "fathers day gifts dad bbq meat thermometer", gift_angle: "迎合9月回暖开启澳洲全年后院 BBQ 季"}
+      - {zh: 车载磁吸无线支架与后备箱工具整理箱礼盒, market: "mens car garage organiser gift dad", en: "mens car garage organiser gift dad", gift_angle: "硬朗防水耐磨卡扣设计"}
+      - {zh: 电动旋转浴室瓷砖清洁刷多刷头长柄款, market: "cordless electric spin scrubber bathroom", en: "cordless electric spin scrubber bathroom", gift_angle: "USB-C 充电迎接南半球春季大扫除"}
+    keyword_triplets:
+      holiday_kw: "fathers day gifts australia september"
+      gift_kw: "practical bbq shed gifts for dad"
+      scene_kw: "spring cleaning bathroom kitchen tools"
+  - id: au-fathers-day-spring-garden
+    month: 9
+    approx_date: "09-06"
+    name: 澳洲父亲节 (9月第一周日) & 南半球春季园艺爆发
+    type: holiday
+    lead_type: standard
+    scenes: [9月澳洲春暖花开，庭院草坪浇灌、花园种植、防苍蝇蚊虫需求全面抬头]
+    gift_audiences: [澳洲独栋花园业主, 园艺DIY人群]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [禁止带木皮原木花架；采用喷塑铁艺、铝合金或PP树脂材质最顺畅通过澳洲清关]
+    directions:
+      - {zh: 伸缩防缠绕花园软管收纳挂架与多模式金属水枪, market: "garden hose holder nozzle heavy duty metal", en: "garden hose holder nozzle heavy duty metal", gift_angle: "黄铜快接耐澳洲强日照不脆裂"}
+      - {zh: 后院推拉门强磁自动闭合防苍蝇防蚊纱门帘, market: "magnetic fly screen door heavy duty mesh", en: "magnetic fly screen door heavy duty mesh", gift_angle: "澳洲称防蚊门帘为 Fly Screen，9月至次年3月热卖半年"}
+      - {zh: 升高金属镀锌花园种植箱/阳台种菜袋组, market: "fabric raised garden bed planter bags", en: "fabric raised garden bed planter bags", gift_angle: "加厚透气无纺布轻便省头程"}
+    keyword_triplets:
+      holiday_kw: "spring gardening tools planters au"
+      gift_kw: "magnetic fly screen patio door"
+      scene_kw: "backyard lawn watering storage"
+  - id: au-pool-outdoor-living
+    month: 10
+    approx_date: "10-20"
+    name: 泳池开季 & 户外露台生活季 (Pool Season & Alfresco Living)
+    type: season
+    lead_type: standard
+    scenes: [澳洲家庭后院泳池清洁开池, 户外露台 (Alfresco) 太阳能灯光与防晒遮阳帆布置]
+    gift_audiences: [有泳池后院家庭, 户外聚餐爱好者]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [儿童泳池水上玩具在澳洲有严格强制浮具安全警告标签法规，建议做泳池收纳/清洁配件避开儿童救生浮具]
+    directions:
+      - {zh: 泳池边玩具浮条透气速干网眼移动收纳筐架, market: "pool toy storage bin mesh organizer rolling", en: "pool toy storage bin mesh organizer rolling", gift_angle: "PVC防锈管架+锁止万向轮"}
+      - {zh: 户外露台重型防紫外线三角形/方形遮阳帆配不锈钢索具, market: "sun shade sail uv block outdoor patio", en: "sun shade sail uv block outdoor patio", gift_angle: "配齐304不锈钢花篮螺丝免再去Bunnings单买"}
+      - {zh: 户外餐桌防苍蝇静音软叶旋转驱蝇器对装, market: "fly fans for tables outdoor picnic", en: "fly fans for tables outdoor picnic", gift_angle: "澳洲户外烧烤苍蝇极多，反光软叶碰手即停爆款"}
+    keyword_triplets:
+      holiday_kw: "alfresco outdoor dining fly fan"
+      gift_kw: "swimming pool deck storage accessories"
+      scene_kw: "backyard shade sail solar festoon"
+  - id: au-black-friday-summer-prep
+    month: 11
+    approx_date: "11-27"
+    name: 澳洲黑五网一 & 盛夏圣诞礼品抢购 (Black Friday & Summer Gift Rush)
+    type: platform_mega
+    lead_type: heavy_holiday
+    scenes: [黑五已成为澳洲全年最大线上购物周，当地买家集中抢购12月盛夏圣诞礼物与暑期长假装备]
+    gift_audiences: [澳洲圣诞礼品采购者, 12–1月六周暑假出游家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [澳洲圣诞在盛夏！雪花毛衣壁炉款滞销，户外运动水壶、海滩烧烤礼盒、轻薄冰感夏礼才好卖！]
+    directions:
+      - {zh: 大容量车载杯架保温保冷吸管随行冰霸杯礼盒, market: "insulated tumbler with handle straw lid", en: "insulated tumbler with handle straw lid", gift_angle: "避开品牌外观专利做原创撞色防漏盖"}
+      - {zh: 海滩露营折叠铝合金便携椅/遮阳天幕配件包, market: "lightweight folding beach chair high back", en: "lightweight folding beach chair high back", gift_angle: "带冰镇饮料挂袋"}
+      - {zh: 狗狗夏日戏水喷泉踩踏饮水器/耐咬冰冻降温玩具, market: "dog water sprinkler splash pad heavy duty", en: "dog water sprinkler splash pad heavy duty", gift_angle: "加厚0.55mm防大狗爪抓破"}
+    keyword_triplets:
+      holiday_kw: "black friday christmas gifts australia"
+      gift_kw: "aussie summer beach bbq gift set"
+      scene_kw: "school holiday camping beach gear"
+  - id: au-summer-christmas-boxing
+    month: 12
+    approx_date: "12-25"
+    name: 澳洲盛夏圣诞节 & 12/26 Boxing Day 度假巅峰 (Aussie Summer Xmas)
+    type: holiday
+    lead_type: heavy_holiday
+    scenes: [30度阳光下的海滩烧烤海鲜圣诞聚餐、Kris Kringle (澳洲版 Secret Santa) 交换礼物、长达6周圣诞暑假露营]
+    gift_audiences: [同事 Kris Kringle (A$20-A$35), 海滩度假全家]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [澳洲把办公室交换礼物叫 Kris Kringle（除 Secret Santa 外务必埋此词！）]
+    directions:
+      - {zh: 圣诞夏日海鲜冷盘双层保冷冰镇托盘带防虫罩, market: "chilled serving tray ice platter with lid", en: "chilled serving tray ice platter with lid", gift_angle: "底层放碎冰上层放澳洲圣诞必吃冰镇大虾沙拉防苍蝇"}
+      - {zh: Kris Kringle 办公室交换礼物便携冰酒袋与开瓶器礼盒, market: "kris kringle gifts under 30 dollars wine chiller", en: "wine chiller sleeve picnic gift set", gift_angle: "冷冻凝胶酒套带去海滩喝冰白葡萄酒"}
+      - {zh: 太阳能防水露台庭院复古串灯遥控定时款, market: "solar festoon lights outdoor waterproof", en: "solar festoon lights outdoor waterproof", gift_angle: "防碎塑料灯泡澳式后院夏夜聚会标配"}
+    keyword_triplets:
+      holiday_kw: "kris kringle secret santa gifts au"
+      gift_kw: "summer christmas table entertaining"
+      scene_kw: "outdoor festoon patio party lights"
+  - id: au-christmas-in-july
+    month: 7
+    approx_date: "07-25"
+    name: 澳洲七月圣诞 & 冬季宅家聚餐季 (Christmas in July)
+    type: holiday
+    lead_type: standard
+    scenes: [南半球冬季圣诞派对, 壁炉氛围聚餐, 冬季露营]
+    gift_audiences: [冬季宅家家庭, 派对主理人, 露营爱好者]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [圣诞装饰避免未授权卡通角色，电热毯/取暖器须符合 AS/NZS 安全认证]
+    directions:
+      - {zh: 冬季圣诞暖光装饰灯串与窗边挂饰, market: "warm white christmas lights indoor decorations", en: "warm white christmas lights indoor decorations", gift_angle: "USB供电+遥控调光"}
+      - {zh: 澳洲冬季热红酒香料与陶瓷马克杯套装, market: "mulled wine spice gift set ceramic mug", en: "mulled wine spice gift set ceramic mug", gift_angle: "礼盒装+配方卡"}
+      - {zh: 冬季户外露营保暖毯与防水野餐垫, market: "winter camping insulated blanket waterproof mat", en: "winter camping insulated blanket waterproof mat", gift_angle: "可机洗+便携卷带"}
+    keyword_triplets:
+      holiday_kw: "christmas in july party"
+      gift_kw: "winter christmas gifts australia"
+      scene_kw: "winter camping australia"
+  - id: au-boxing-day-summer-sales
+    month: 12
+    approx_date: "12-26"
+    name: 澳洲节礼日大促 & 盛夏度假囤货季 (Boxing Day Summer Sales)
+    type: platform_mega
+    lead_type: standard
+    scenes: [节礼日清仓, 夏日泳池海滩度假, 跨年派对]
+    gift_audiences: [夏日度假家庭, 海滩冲浪爱好者, 户外聚会人群]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [夏季户外用品注意防晒与救生警示，泳池用品避免儿童误用风险]
+    directions:
+      - {zh: 夏日便携冷藏保温包与海滩收纳袋, market: "insulated cooler bag beach tote waterproof", en: "insulated cooler bag beach tote waterproof", gift_angle: "防沙底布+多隔层"}
+      - {zh: 户外防紫外线遮阳帽与冰凉巾, market: "wide brim sun hat uv protection cooling towel", en: "wide brim sun hat uv protection cooling towel", gift_angle: "可折叠透气+速干"}
+      - {zh: 泳池漂浮杯架与防水手机袋, market: "pool float drink holder waterproof phone pouch", en: "pool float drink holder waterproof phone pouch", gift_angle: "防沉设计+触屏透明窗"}
+    keyword_triplets:
+      holiday_kw: "boxing day sales australia"
+      gift_kw: "summer beach essentials australia"
+      scene_kw: "pool party outdoor living"

@@ -1,0 +1,24 @@
+site: JP
+label: 日本站 (JP)
+currency: JPY
+symbol: ¥
+fx_to_usd: 0.0066
+vat_included: true
+vat_rate: 0.1
+referral_rate: 0.15
+referral_min_local: 30.0
+fba_estimate_local: 600.0
+return_rate: 0.04
+fba_note: 标准小件参考估算 ¥600；日本站售价通常含 10% 消费税，计算净收入时已扣除
+cny_per_usd: 7.15
+storage_local_default: 0.0
+tacos_default: 0.1
+cvr_default: 0.1
+sea_freight_cny_per_kg: 15.0
+air_freight_cny_per_kg: 45.0
+updated_at: '2026-12-22'
+confidence: reference_estimate_verify_in_seller_central
+notes: 本表为可编辑的运营估算口径（非官方费率承诺）；实际佣金按类目、FBA 按尺寸重量分档、VAT/GST 按注册与抵扣资格确认。
+sources:
+- Amazon Seller Central fee schedules / revenue calculator（以后台实时报价为准）
+- 各国 VAT/GST/消费税公开税率：UK 20% / DE 19% / JP 10% / CA GST 5% 起 / AU 10%

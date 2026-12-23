@@ -1,0 +1,257 @@
+site: US
+label: 美国站 (US)
+currency: USD
+price_band_default: "$18–$45"
+events:
+  - id: us-new-year-fitness
+    month: 1
+    approx_date: "01-10"
+    name: 新年决心与居家收纳季 (New Year Reset)
+    type: season
+    lead_type: standard
+    scenes: [健身减脂, 居家断舍离收纳, 目标时间管理]
+    gift_audiences: [自律办公族, 居家主妇, 健身新手]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [避开品牌联名水杯商标如 Stanley/Owala]
+    directions:
+      - {zh: 磁吸冰箱周计划打卡板, market: "magnetic acrylic fridge calendar", en: "magnetic acrylic fridge calendar", gift_angle: "配多色速干无痕擦写笔套装"}
+      - {zh: 分格备餐玻璃/硅胶保鲜盒, market: "meal prep containers compartment", en: "meal prep containers compartment", gift_angle: "防漏卡扣+热量刻度设计"}
+      - {zh: 抽屉可调节竹制/亚克力分隔板, market: "adjustable drawer dividers organizer", en: "adjustable drawer dividers organizer", gift_angle: "免工具弹簧防滑软垫端头"}
+    keyword_triplets:
+      holiday_kw: "new year resolution planner"
+      gift_kw: "fitness motivation gift"
+      scene_kw: "pantry kitchen reset organizer"
+  - id: us-valentines-superbowl
+    month: 2
+    approx_date: "02-14"
+    name: 超级碗派对 & 情人节礼赠 (Super Bowl & Valentine's)
+    type: holiday
+    lead_type: heavy_holiday
+    scenes: [情侣仪式感送礼, 观赛零食聚会, 宠物情人节]
+    gift_audiences: [送女友/妻子, 送男友/丈夫, 球迷派对主理人]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [严禁使用 Super Bowl / NFL 球队名与队标]
+    directions:
+      - {zh: 永生花首饰抽屉礼盒, market: "preserved rose jewelry gift box", en: "preserved rose jewelry gift box", gift_angle: "自带暖光小射灯与手写贺卡槽"}
+      - {zh: 观赛多格旋转零食熟食拼盘盒, market: "divided serving tray with lid handle", en: "divided serving tray with lid handle", gift_angle: "便携提手+底部冰袋保鲜层"}
+      - {zh: 情侣磁吸氛围小夜灯/香薰蜡烛暖灯, market: "candle warmer lamp with timer", en: "candle warmer lamp with timer", gift_angle: "无明火调光定时礼盒装"}
+    keyword_triplets:
+      holiday_kw: "valentines day gifts for her"
+      gift_kw: "romantic anniversary gift box"
+      scene_kw: "game day snack serving tray"
+  - id: us-st-patricks-spring
+    month: 3
+    approx_date: "03-17"
+    name: 圣帕特里克节 & 春季焕新 (St. Patrick's & Spring)
+    type: holiday
+    lead_type: heavy_holiday
+    scenes: [绿色主题派对, 春季大扫除, 亚马逊春季大促]
+    gift_audiences: [派对家庭, 庭院园艺主, 教师/邻里小礼]
+    seasonality_hint: 纯节日强时效
+    ip_cautions: [避开迪士尼/任天堂等角色周边]
+    directions:
+      - {zh: 圣帕特里克三叶草门挂花环与桌旗, market: "st patricks day wreath table runner", en: "st patricks day wreath table runner", gift_angle: "防水耐晒前门迎宾组合"}
+      - {zh: 电动旋转缝隙清洁刷套装, market: "electric spin scrubber bathroom cleaner", en: "electric spin scrubber bathroom cleaner", gift_angle: "多刷头替换春季深度清洁"}
+      - {zh: 育苗加热垫与室内保湿育苗盒, market: "seedling heat mat starter tray", en: "seedling heat mat starter tray", gift_angle: "带全光谱补光灯盖"}
+    keyword_triplets:
+      holiday_kw: "st patricks day decorations"
+      gift_kw: "irish shamrock party favors"
+      scene_kw: "spring cleaning bathroom organizer"
+  - id: us-easter-garden
+    month: 4
+    approx_date: "04-12"
+    name: 复活节亲子季 & 庭院开春 (Easter & Lawn Garden)
+    type: holiday
+    lead_type: standard
+    scenes: [儿童寻彩蛋游戏, 复活节篮子填充物, 庭院草坪打理]
+    gift_audiences: [儿童亲子家庭, 园艺爱好者, 祖辈送孙辈]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [儿童玩具须核查 CPC 与 CPSIA 小零件窒息警告]
+    directions:
+      - {zh: 定制刺绣兔耳复活节收纳提篮, market: "easter basket for kids plush bunny", en: "easter basket for kids plush bunny", gift_angle: "可折叠棉绳编织节后当玩具筐"}
+      - {zh: 太阳能庭院防水地插氛围灯, market: "solar garden pathway lights waterproof", en: "solar garden pathway lights waterproof", gift_angle: "暖白镂空光影 6 支套装"}
+      - {zh: 花园软管壁挂金属收纳架, market: "garden hose holder wall mount heavy duty", en: "garden hose holder wall mount heavy duty", gift_angle: "加厚防锈涂层配不锈钢膨胀螺栓"}
+    keyword_triplets:
+      holiday_kw: "easter basket stuffers"
+      gift_kw: "gardening gifts for women"
+      scene_kw: "backyard patio solar decor"
+  - id: us-mothers-memorial
+    month: 5
+    approx_date: "05-10"
+    name: 母亲节礼赠 & 阵亡将士纪念日户外启动 (Mother's Day)
+    type: holiday
+    lead_type: standard
+    scenes: [感恩母亲实用礼盒, 初夏露营烧烤开季, 毕业季致谢]
+    gift_audiences: [送妈妈/岳母/新手妈妈, 毕业大学生, 露营家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [母婴护理及皮肤接触品注意 MoCRA 与 FDA 宣称红线]
+    directions:
+      - {zh: 竹制浴缸置物架阅读托盘礼盒, market: "bamboo bathtub tray caddy expandable", en: "bamboo bathtub tray caddy expandable", gift_angle: "防滑硅胶翼+红酒杯卡槽+香薰皂"}
+      - {zh: 便携旅行首饰防缠绕收纳包, market: "travel jewelry organizer case small", en: "travel jewelry organizer case small", gift_angle: "PU 荔枝纹母女礼盒款"}
+      - {zh: 户外野餐防潮可机洗折叠地垫, market: "extra large waterproof picnic blanket", en: "extra large waterproof picnic blanket", gift_angle: "超声波压格防沙快干配皮质提带"}
+    keyword_triplets:
+      holiday_kw: "mothers day gifts from daughter"
+      gift_kw: "relaxing spa gift basket for mom"
+      scene_kw: "memorial day backyard bbq"
+  - id: us-fathers-graduation
+    month: 6
+    approx_date: "06-21"
+    name: 父亲节 & 毕业季高峰 (Father's Day & Graduation)
+    type: holiday
+    lead_type: standard
+    scenes: [男士工具/烧烤/车载送礼, 毕业派对布置, 暑期自驾游]
+    gift_audiences: [送爸爸/丈夫, 车库DIY男士, 高中/大学毕业生]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [工具带强磁或锂电注意敏感货头程鉴定]
+    directions:
+      - {zh: 磁吸拾取照明维修手腕带+精密工具组, market: "magnetic wristband tool gadget for men", en: "magnetic wristband tool gadget for men", gift_angle: "父亲节牛皮纸烫金礼盒"}
+      - {zh: 重型不锈钢烧烤工具箱套装, market: "bbq grill accessories tool set", en: "bbq grill accessories tool set", gift_angle: "铝合金手提收纳箱+肉类测温针"}
+      - {zh: 车载座椅缝隙皮革收纳盒对装, market: "car seat gap filler organizer", en: "car seat gap filler organizer", gift_angle: "预留充电线孔且不卡安全带扣"}
+    keyword_triplets:
+      holiday_kw: "fathers day gifts from wife kids"
+      gift_kw: "mens practical garage gadget gift"
+      scene_kw: "graduation party photo backdrop"
+  - id: us-prime-day-july4
+    month: 7
+    approx_date: "07-15"
+    name: 独立日 & Amazon Prime Day 夏季大促
+    type: platform_mega
+    lead_type: standard
+    scenes: [夏季高温防暑, 泳池水上娱乐, Prime Day 囤货冲量]
+    gift_audiences: [有娃戏水家庭, 户外工作者, 养宠防暑家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [泳池儿童浮具严查安全警示，避开爱国注册商标词]
+    directions:
+      - {zh: 宠物冰丝凝胶耐抓降温冰垫, market: "dog cooling mat for large dogs", en: "dog cooling mat for large dogs", gift_angle: "双层加厚防咬破包边"}
+      - {zh: 户外露营便携风扇带LED挂钩灯, market: "camping fan with led lantern rechargeable", en: "camping fan with led lantern rechargeable", gift_angle: "静音长续航可反充手机"}
+      - {zh: 旅行压缩打包收纳袋 6 件套, market: "compression packing cubes for travel", en: "compression packing cubes for travel", gift_angle: "防撕裂双拉链透视网面"}
+    keyword_triplets:
+      holiday_kw: "4th of july party supplies"
+      gift_kw: "summer travel essentials kit"
+      scene_kw: "poolside outdoor cooling gear"
+  - id: us-back-to-school
+    month: 8
+    approx_date: "08-15"
+    name: 返校季与大学宿舍收纳高峰 (Back to School & Dorm)
+    type: season
+    lead_type: standard
+    scenes: [中小学开学文具餐包, 大学新生小空间宿舍垂直收纳]
+    gift_audiences: [大学住宿新生, 学龄儿童家长, 教师教室布置]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [饭盒餐具接触食品须具备 FDA 21 CFR 检测依据]
+    directions:
+      - {zh: 宿舍床边免打孔铁艺/毛毡收纳挂篮, market: "bedside caddy dorm bed shelf organizer", en: "bedside caddy dorm bed shelf organizer", gift_angle: "加宽防刮夹具+水杯手机槽"}
+      - {zh: 儿童保温防漏不锈钢便当盒餐袋组, market: "bento lunch box insulated bag kids", en: "bento lunch box insulated bag kids", gift_angle: "儿童易开单卡扣+可拆洗硅胶圈"}
+      - {zh: 桌下免打孔电源线管理收纳槽, market: "under desk cable management tray no drill", en: "under desk cable management tray no drill", gift_angle: "C型旋钮夹具不伤宿舍桌面"}
+    keyword_triplets:
+      holiday_kw: "back to school supplies"
+      gift_kw: "college dorm room essentials"
+      scene_kw: "small space desk closet storage"
+  - id: us-fall-decor-early
+    month: 9
+    approx_date: "09-20"
+    name: 金秋换季家居 & 早秋露营 (Fall Home & Harvest)
+    type: season
+    lead_type: standard
+    scenes: [门廊秋收南瓜枫叶布置, 换季衣物被褥真空压缩收纳]
+    gift_audiences: [美式郊区独栋屋主, 换季整理家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [纺织抱枕套需注意成分水洗标合规]
+    directions:
+      - {zh: 免抽气手卷/离心阀衣物真空压缩袋, market: "vacuum storage bags for comforters blankets", en: "vacuum storage bags for comforters blankets", gift_angle: "加厚 PA+PE 防漏双色封口滑片"}
+      - {zh: 秋季门廊仿真枫叶南瓜花环与地垫, market: "fall wreath for front door outside", en: "fall wreath for front door outside", gift_angle: "饱满浆果藤圈配隐藏挂钩"}
+      - {zh: 沙发华夫格/雪尼尔保暖盖毯, market: "chunky knit throw blanket for couch", en: "chunky knit throw blanket for couch", gift_angle: "礼盒丝带捆扎适配乔迁送礼"}
+    keyword_triplets:
+      holiday_kw: "fall harvest home decor"
+      gift_kw: "housewarming cozy gift"
+      scene_kw: "closet seasonal clothes storage"
+  - id: us-halloween-prime-fall
+    month: 10
+    approx_date: "10-31"
+    name: 秋季会员日 & 万圣节狂欢 (Prime Big Deal & Halloween)
+    type: holiday
+    lead_type: heavy_holiday
+    scenes: [前院万圣节声光装饰, 亲子/宠物变装派对, 讨糖互动]
+    gift_audiences: [美国家庭庭院装饰者, 养狗养猫主, 派对达人]
+    seasonality_hint: 纯节日强时效
+    ip_cautions: [严禁影视动漫恐怖角色（如死侍/鬼脸杀手/迪士尼反派）外观侵权]
+    directions:
+      - {zh: 万圣节户外庭院发光幽灵/骷髅地插套装, market: "halloween outdoor decorations yard stakes", en: "halloween outdoor decorations yard stakes", gift_angle: "遥控定时防水 LED 太阳能两用"}
+      - {zh: 宠物搞笑蝙蝠翅膀/蜘蛛万圣变装服, market: "dog halloween costumes funny wings", en: "dog halloween costumes funny wings", gift_angle: "轻量魔术贴胸背不勒脖"}
+      - {zh: 派对哥特风烛台与蜘蛛网桌旗套装, market: "halloween table runner mantel decor", en: "halloween table runner mantel decor", gift_angle: "无烟仿真摇曳电子蜡烛组合"}
+    keyword_triplets:
+      holiday_kw: "halloween outdoor yard decorations"
+      gift_kw: "spooky boo basket stuffers"
+      scene_kw: "trick or treat party porch"
+  - id: us-thanksgiving-bfcm
+    month: 11
+    approx_date: "11-27"
+    name: 感恩节家宴 & 黑五网一超级旺季 (Thanksgiving & BFCM)
+    type: platform_mega
+    lead_type: heavy_holiday
+    scenes: [感恩节家庭火鸡烘焙聚餐, 黑五网一全年最高礼品转化周]
+    gift_audiences: [家庭主厨, 走亲访友伴手礼买家, 提前囤圣诞礼人群]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [厨房电器与加热保温垫须核查 UL/ETL 标准]
+    directions:
+      - {zh: 硅胶折叠卷式暖菜保温垫板, market: "electric warming mat for food buffet", en: "electric warming mat for food buffet", gift_angle: "三档控温整面均匀加热易收纳"}
+      - {zh: 竹制奶酪熟食拼盘砧板刀具礼盒, market: "charcuterie boards gift set bamboo", en: "charcuterie boards gift set bamboo", gift_angle: "磁吸隐藏刀具抽屉配透明防尘便携盖"}
+      - {zh: 烘焙烤盘隔热硅胶手套与锅垫套装, market: "silicone oven mitts pot holders set", en: "silicone oven mitts pot holders set", gift_angle: "加长护腕棉内衬防烫防滑"}
+    keyword_triplets:
+      holiday_kw: "thanksgiving table hosting essentials"
+      gift_kw: "hostess kitchen gift set"
+      scene_kw: "holiday family buffet dinner"
+  - id: us-christmas-holiday
+    month: 12
+    approx_date: "12-25"
+    name: 圣诞节礼赠巅峰 & 跨年派对 (Christmas & New Year's Eve)
+    type: holiday
+    lead_type: heavy_holiday
+    scenes: [圣诞袜小礼物填充, 白象交换礼物, 圣诞树与餐桌布置]
+    gift_audiences: [全家互赠, 同事交换礼物 ($20-$35), 手工DIY儿童]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [避开 Grinch / Elf on the Shelf 等高发 Schedule A 维权商标词]
+    directions:
+      - {zh: 24天主题惊喜圣诞倒数盲盒日历, market: "christmas advent calendar 2026 kids adults", en: "christmas advent calendar 2026 kids adults", gift_angle: "拼图/矿石/钓鱼路亚/手工串珠垂类细分"}
+      - {zh: 圣诞袜填充创意多合一随身小工具, market: "stocking stuffers for men gadgets", en: "stocking stuffers for men gadgets", gift_angle: "精致铁盒内衬开箱仪式感"}
+      - {zh: 桌面微型松针暖光圣诞树与酒瓶套组, market: "tabletop christmas tree wine bottle cover", en: "tabletop christmas tree wine bottle cover", gift_angle: "餐桌中心摆件即拆即摆"}
+    keyword_triplets:
+      holiday_kw: "christmas gifts 2026"
+      gift_kw: "white elephant gifts for adults"
+      scene_kw: "stocking stuffers under 25 dollars"
+  - id: us-memorial-day-bbq
+    month: 5
+    approx_date: "05-25"
+    name: 阵亡将士纪念日长周末 & 户外烧烤露营开季 (Memorial Day Weekend)
+    type: holiday
+    lead_type: standard
+    scenes: [后院烧烤聚餐, 露营房车开季, 泳池庭院布置]
+    gift_audiences: [露营家庭, 烧烤爱好者, 庭院主理人]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [避开星条旗官方徽章与球队商标，户外用品注意防晒阻燃标识]
+    directions:
+      - {zh: 户外便携折叠露营边桌与收纳挂袋, market: "portable camping side table storage bag", en: "portable camping side table storage bag", gift_angle: "可折叠铝合金提手+防泼水牛津布"}
+      - {zh: 后院烧烤防水防油桌布与工具垫, market: "grill mat waterproof bbq tool mat", en: "grill mat waterproof bbq tool mat", gift_angle: "耐高温硅胶边+可机洗快干"}
+      - {zh: 泳池庭院太阳能装饰灯串, market: "solar string lights outdoor backyard", en: "solar string lights outdoor backyard", gift_angle: "防水八模式+遥控定时"}
+    keyword_triplets:
+      holiday_kw: "memorial day weekend party"
+      gift_kw: "outdoor bbq gift for dad"
+      scene_kw: "backyard patio camping setup"
+  - id: us-white-elephant-gifting
+    month: 12
+    approx_date: "12-15"
+    name: 圣诞交换礼 & 白象礼物派对高峰 (White Elephant & Secret Santa)
+    type: holiday
+    lead_type: heavy_holiday
+    scenes: [办公室白象交换礼, 家庭秘密圣诞老人, 年末派对伴手礼]
+    gift_audiences: [办公室同事, 大学生宿舍, 亲友派对]
+    seasonality_hint: 纯节日强时效
+    ip_cautions: [避开圣诞经典影视角色与品牌联名周边，礼盒不要使用未授权IP图案]
+    directions:
+      - {zh: 搞怪实用白象交换礼盒套装, market: "white elephant gifts funny useful exchange", en: "white elephant gifts funny useful exchange", gift_angle: "统一礼盒尺寸+开箱惊喜卡"}
+      - {zh: 桌面迷你暖手宝与解压小物礼盒, market: "mini hand warmer desk fidget gift set", en: "mini hand warmer desk fidget gift set", gift_angle: "USB充电+便携挂绳"}
+      - {zh: 秘密圣诞老人抽签袋与礼物交换卡, market: "secret santa gift exchange cards bag", en: "secret santa gift exchange cards bag", gift_angle: "可重复使用绒布袋+编号抽签牌"}
+    keyword_triplets:
+      holiday_kw: "white elephant gift exchange"
+      gift_kw: "secret santa gifts under 20"
+      scene_kw: "office holiday party favors"

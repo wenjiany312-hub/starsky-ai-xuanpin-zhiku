@@ -1,0 +1,257 @@
+site: DE
+label: 德国/欧洲站 (DE)
+currency: EUR
+price_band_default: "€18–€45"
+events:
+  - id: de-neujahr-ordnung
+    month: 1
+    approx_date: "01-12"
+    name: 德式新年收纳整理与居家健身 (Neujahr & Ordnung)
+    type: season
+    lead_type: standard
+    scenes: [德国厨房储物间精细分类, 地下室工具墙整理, 室内健身恢复]
+    gift_audiences: [严谨收纳控家庭, 居家办公者]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [德国市场严查 VerpackG 包装法、EPR 与德语说明书标识]
+    directions:
+      - {zh: 德国厨房水槽硅胶防溅沥水垫, market: "Spülbecken Spritzschutz Silikon Matte", en: "silicone sink splash guard mat", gift_angle: "适配欧标圆孔龙头防积水钙化水垢"}
+      - {zh: 气密谷物意面保鲜储物罐带德语标签贴, market: "Vorratsdosen Set luftdicht Küche", en: "airtight pantry food storage containers", gift_angle: "附可擦写德语食材分类贴纸"}
+      - {zh: 拖把扫帚壁挂重型不锈钢卡扣固定架, market: "Besenhalter Wandmontage Edelstahl", en: "wall mount mop broom holder stainless", gift_angle: "3M胶与打孔双安装德系极简风"}
+    keyword_triplets:
+      holiday_kw: "Ordnungssystem Küche Vorratskammer"
+      gift_kw: "Praktische Haushaltshelfer Geschenk"
+      scene_kw: "Keller Werkzeugwand Aufbewahrung"
+  - id: de-karneval-valentin
+    month: 2
+    approx_date: "02-14"
+    name: 莱茵狂欢节 & 情人节 (Karneval/Fasching & Valentinstag)
+    type: holiday
+    lead_type: heavy_holiday
+    scenes: [科隆/杜塞尔多夫街头狂欢节装扮, 情侣浪漫送礼]
+    gift_audiences: [狂欢节游行家庭与青年, 情侣伴侣]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [脸部彩绘颜料需欧盟化妆品 EC 1223/2009 合规；避开动漫IP服装]
+    directions:
+      - {zh: 狂欢节保暖搞笑连体斗篷与LED发光配饰, market: "Karneval Kostüm Damen Herren Umhang", en: "carnival costume cape accessories", gift_angle: "2月德国室外寒冷，宽松可套羽绒服外穿"}
+      - {zh: 欧标定时调光香薰融蜡台灯礼盒, market: "Kerzenwärmer Lampe mit Timer", en: "candle warmer lamp with timer eu plug", gift_angle: "CE 合规欧规插头原木底座礼盒"}
+      - {zh: 情侣刻字红酒杯保温随行对杯礼盒, market: "Valentinstag Geschenk für Sie Ihn Paar", en: "couples insulated wine tumbler gift set", gift_angle: "极简德语祝词礼盒"}
+    keyword_triplets:
+      holiday_kw: "Fasching Karneval Kostüm Zubehör"
+      gift_kw: "Valentinstag Geschenke für Frauen Männer"
+      scene_kw: "Romantische Wohnzimmer Deko"
+  - id: de-ostern-fruehling
+    month: 3
+    approx_date: "03-29"
+    name: 复活节装饰 & 阳台春耕开季 (Ostern & Frühlingsgarten)
+    type: holiday
+    lead_type: standard
+    scenes: [复活节树枝彩蛋挂饰, 德国公寓阳台花箱种植, 春季自行车保养]
+    gift_audiences: [德国家庭与儿童, 阳台园艺爱好者, 骑行通勤族]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [玩具需 CE EN71 标识及欧代地址印刷]
+    directions:
+      - {zh: 木质/毛毡复活节彩蛋兔子窗台挂饰套装, market: "Osterdeko Holz Fenster Tischdeko", en: "wooden easter ornaments table decor", gift_angle: "自然原木北欧极简风深受德国买家喜爱"}
+      - {zh: 阳台栏杆免打孔防风自动吸水花盆挂架, market: "Balkonkasten Halterung Bewässerung", en: "balcony planter box self watering", gift_angle: "水位视窗防周末出门干枯"}
+      - {zh: 自行车链条清洁器与便携维修工具包, market: "Fahrrad Reinigungsset Werkzeugtasche", en: "bike chain cleaner tool saddle bag", gift_angle: "德国春季全民骑行刚需"}
+    keyword_triplets:
+      holiday_kw: "Ostergeschenke für Kinder Familie"
+      gift_kw: "Garten Balkon Zubehör Geschenk"
+      scene_kw: "Frühjahrsputz Fahrrad Pflege"
+  - id: de-gartensaison
+    month: 4
+    approx_date: "04-20"
+    name: 德国庭院园艺黄金季 (Gartensaison & Balkon)
+    type: season
+    lead_type: standard
+    scenes: [草坪修整浇灌, 露台防晒隐私遮挡, 花园烧烤区升级]
+    gift_audiences: [Kleingarten 小花园主, 露台公寓住户]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [户外灯具须真实达到 IP65 防水与 CE/WEEE 注册]
+    directions:
+      - {zh: 阳台护栏高密度防紫外线隐私遮阳挡布, market: "Balkon Sichtschutz wetterfest ohne Bohren", en: "balcony privacy screen uv resistant", gift_angle: "铝扣眼加固配耐候扎带绳"}
+      - {zh: 太阳能户外不锈钢露台台阶氛围灯, market: "Solarlampen für Außen Garten wasserdicht", en: "solar outdoor garden lights waterproof", gift_angle: "暖白光长续航玻璃/金属质感"}
+      - {zh: 重型植物攀爬铁艺支架与绑枝夹套装, market: "Rankhilfe Tomaten Pflanzenstütze", en: "plant support stakes climbing trellis", gift_angle: "德国阳台种番茄绿植高频复购"}
+    keyword_triplets:
+      holiday_kw: "Gartendeko Außenbereich wetterfest"
+      gift_kw: "Geschenke für Gartenliebhaber"
+      scene_kw: "Terrasse Sichtschutz Beleuchtung"
+  - id: de-muttertag-vatertag
+    month: 5
+    approx_date: "05-14"
+    name: 德国母亲节 & 升天日父亲节徒步季 (Muttertag & Vatertag)
+    type: holiday
+    lead_type: standard
+    scenes: [母亲节温馨礼盒, 德国父亲节男伴户外徒步拉车聚饮 (Bollerwagen)]
+    gift_audiences: [送妈妈 (Mama), 送爸爸/丈夫 (Papa)]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [德国父亲节在复活节后40天基督升天日(5月)，比英美早一个月！]
+    directions:
+      - {zh: 母亲节干花扩香石与竹木首饰托盘礼盒, market: "Muttertagsgeschenk von Tochter Sohn", en: "mothers day gift tray diffuser set", gift_angle: "德语 Beste Mama 极简卡片"}
+      - {zh: 户外折叠营地车杯架保温挂袋配件组, market: "Bollerwagen Zubehör Kühltasche Halter", en: "folding wagon cooler bag accessories", gift_angle: "精准切入德国 Vatertag 拉车徒步刚需"}
+      - {zh: 男士胡须修剪围布与旅行洗漱挂包, market: "Kulturtasche Herren zum Aufhängen", en: "mens hanging toiletry bag travel", gift_angle: "干湿分离防水牛津布"}
+    keyword_triplets:
+      holiday_kw: "Muttertag Vatertag Geschenke"
+      gift_kw: "Männergeschenke Grillen Outdoor"
+      scene_kw: "Wanderung Ausflug Zubehör"
+  - id: de-sommer-camping
+    month: 6
+    approx_date: "06-20"
+    name: 盛夏露营房车与防蚊通风季 (Camping & Insektenschutz)
+    type: season
+    lead_type: standard
+    scenes: [德国绝大多数住宅无纱窗与空调，6月起磁吸防蚊门帘与风扇爆发]
+    gift_audiences: [德国无纱窗公寓屋主, 房车露营家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [驱蚊产品严禁无生物杀灭剂备案宣称杀虫，物理防蚊纱网最安全]
+    directions:
+      - {zh: 免打孔阳台门静音强磁自动闭合防蚊门帘, market: "Fliegengitter Balkontür Magnet ohne Bohren", en: "magnetic screen door mesh curtain", gift_angle: "德国尺寸门框多档全尺寸覆盖+防风重力扣"}
+      - {zh: 窗户加密魔术贴隐形防蚊纱网套装, market: "Insektenschutz Fenster Fliegengitter", en: "window mosquito net mesh kit", gift_angle: "配压网滚轮小工具不留残胶"}
+      - {zh: 露营可折叠水桶与便携淋浴蓄水袋, market: "Camping Zubehör Faltbare Spülschüssel", en: "collapsible camping sink bucket", gift_angle: "厚实 PVC 焊缝防漏"}
+    keyword_triplets:
+      holiday_kw: "Insektenschutz Balkontür Fenster"
+      gift_kw: "Wohnmobil Camping Gadgets Geschenk"
+      scene_kw: "Sommer Hitze Schutz Wohnung"
+  - id: de-prime-day-urlaub
+    month: 7
+    approx_date: "07-15"
+    name: Amazon DE Prime Day & 欧洲夏季自驾休假 (Sommerurlaub)
+    type: platform_mega
+    lead_type: standard
+    scenes: [家庭跨国自驾后排收纳遮阳, 海滩度假速干装备]
+    gift_audiences: [自驾游家庭, 户外徒步客]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [车载配件不得遮挡安全气囊或视线]
+    directions:
+      - {zh: 汽车后排座椅防踢背挂平板收纳袋对装, market: "Auto Rückenlehnenschutz Kinder Organizer", en: "car backseat organizer kick mats", gift_angle: "透明触控平板袋哄娃长途自驾神器"}
+      - {zh: 汽车前挡风折叠伞式隔热遮阳挡, market: "Sonnenschutz Auto Frontscheibe Schirm", en: "car windshield sun shade umbrella", gift_angle: "十骨弯折软柄不刮中控屏幕"}
+      - {zh: 超细纤维防沙速干大号沙滩浴巾组, market: "Strandlaken Mikrofaser schnelltrocknend", en: "microfiber beach towel sand free", gift_angle: "自带防风地钉扣眼与透气收纳网袋"}
+    keyword_triplets:
+      holiday_kw: "Sommerurlaub Reisezubehör Familie"
+      gift_kw: "Auto Reise Gadgets Kinder"
+      scene_kw: "Strand Schwimmbad Ausrüstung"
+  - id: de-schulanfang
+    month: 8
+    approx_date: "08-20"
+    name: 德国开学季与传统入学礼筒 (Schulanfang & Einschulung)
+    type: holiday
+    lead_type: standard
+    scenes: [德国一年级新生专属传统礼筒 (Schultüte) 小礼物填充, 书桌学习区整理]
+    gift_audiences: [一年级新生家长与教父母, 中小学生家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [德国各联邦州开学时间横跨8月至9月中旬；儿童用品严守 CE EN71]
+    directions:
+      - {zh: 入学礼筒填充创意反光挂件文具计时器礼盒, market: "Schultüte Füllung Geschenke Einschulung", en: "school cone filler gifts kids", gift_angle: "含书包夜间安全反光挂件+可视化学习计时器"}
+      - {zh: 儿童不锈钢防漏分格便当盒 (Brotzeitbox), market: "Brotdose Kinder Edelstahl auslaufsicher", en: "kids stainless steel bento lunch box", gift_angle: "符合德国学校无塑环保偏好"}
+      - {zh: 桌面旋转笔筒与课本立式阅读书架, market: "Buchstütze Leseständer Kinder Schreibtisch", en: "adjustable book stand desk organizer", gift_angle: "矫正坐姿可折叠金属款"}
+    keyword_triplets:
+      holiday_kw: "Einschulung Geschenke Mädchen Jungen"
+      gift_kw: "Schultüte Kleinigkeiten Sinnvoll"
+      scene_kw: "Schreibtisch Organizer Kinderzimmer"
+  - id: de-oktoberfest-herbst
+    month: 9
+    approx_date: "09-20"
+    name: 慕尼黑啤酒节 & 秋季居家除湿 (Oktoberfest & Herbst)
+    type: holiday
+    lead_type: standard
+    scenes: [巴伐利亚蓝白格子派对餐桌布置, 秋冬季窗户冷凝水防霉换季收纳]
+    gift_audiences: [啤酒节聚会家庭, 换季防潮家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [切勿直接使用受保护的慕尼黑官方 Oktoberfest 注册图形徽标]
+    directions:
+      - {zh: 巴伐利亚民族风派对桌布彩旗与毛毡杯垫组, market: "Bayrische Deko Tischdecke Untersetzer", en: "bavarian party table decor coasters", gift_angle: "加厚可水洗毛毡啤酒杯垫套组"}
+      - {zh: 衣物羽绒被大容量手卷/吸尘两用真空收纳袋, market: "Vakuumbeutel Kleidung Bettdecken", en: "vacuum compression storage bags", gift_angle: "德国公寓地下室储物防潮防虫"}
+      - {zh: 浴室玻璃淋浴房不锈钢硅胶刮水器免打孔挂钩, market: "Duschabzieher Edelstahl ohne Bohren", en: "shower squeegee stainless hook", gift_angle: "静音软胶条防德国硬水钙化水渍"}
+    keyword_triplets:
+      holiday_kw: "Oktoberfest Party Deko Zuhause"
+      gift_kw: "Einweihungsgeschenk Wohnung Praktisch"
+      scene_kw: "Herbst Kleiderschrank Aufbewahrung"
+  - id: de-halloween-dunkelzeit
+    month: 10
+    approx_date: "10-31"
+    name: 万圣节 & 冬令时夜间出行安全季 (Halloween & Dunkle Jahreszeit)
+    type: holiday
+    lead_type: standard
+    scenes: [万圣节家庭窗户布置, 冬令时清晨傍晚骑行遛狗反光照明]
+    gift_audiences: [通勤骑行者, 养狗家庭, 儿童上学安全]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [注：自行车主车灯在德国上路须 StVZO K标认证！做背包/狗狗/手臂反光发光带可避开主车灯限制]
+    directions:
+      - {zh: USB充电LED发光反光跑步遛狗安全背带腕带, market: "LED Leuchtband Reflektor Joggen Kinder", en: "led reflective vest armband running", gift_angle: "高弹可调全家人冬令时防撞"}
+      - {zh: 狗狗防水USB充电发光项圈硅胶可剪裁款, market: "Leuchthalsband Hund wiederaufladbar", en: "rechargeable led dog collar", gift_angle: "全天候防雨淋三档常亮闪烁"}
+      - {zh: 室内感应橱柜楼梯无线磁吸LED夜灯套装, market: "Schrankbeleuchtung LED Bewegungsmelder", en: "motion sensor closet stair light", gift_angle: "Type-C 一拖三快充线礼盒"}
+    keyword_triplets:
+      holiday_kw: "Sicherheit im Dunkeln Kinder Hund"
+      gift_kw: "Praktische Herbst Winter Gadgets"
+      scene_kw: "Halloween Deko Fenster Lichterkette"
+  - id: de-advent-black-friday
+    month: 11
+    approx_date: "11-25"
+    name: 德国黑五 & 降临节倒数日历高峰 (Black Friday & Adventszeit)
+    type: platform_mega
+    lead_type: heavy_holiday
+    scenes: [德国全民传统：11月底必须备齐 24 格倒数日历 (Adventskalender) 与四支蜡烛降临节花环]
+    gift_audiences: [德国所有家庭（自填式 DIY 倒数日历袋在德国销量极高！）]
+    seasonality_hint: 纯节日强时效
+    ip_cautions: [11月30日前倒数日历需求见顶，务必在9月底前入仓完毕！]
+    directions:
+      - {zh: 24个棉麻/毛毡数字贴自填式圣诞倒数日历礼品袋组, market: "Adventskalender zum Befüllen Säckchen", en: "fillable advent calendar bags 24 days", gift_angle: "配木夹麻绳与烫金1-24数字贴纸"}
+      - {zh: 降临节木质托盘四烛台桌面中心装饰组, market: "Adventskranz Kerzenteller Holz Metall", en: "advent candle holder tray centerpiece", gift_angle: "极简北欧金属木质每年可换松枝复用"}
+      - {zh: 穿戴式加厚羊羔绒保暖连帽毯沙发披肩, market: "Deckenpullover Damen Herren flauschig", en: "wearable sherpa fleece blanket hoodie", gift_angle: "德国冬季室内控暖刚需黑五爆款"}
+    keyword_triplets:
+      holiday_kw: "Adventskalender zum Selbstbefüllen"
+      gift_kw: "Nikolausgeschenke Kleinigkeiten"
+      scene_kw: "Adventsdeko Tisch Wohnzimmer"
+  - id: de-weihnachten-silvester
+    month: 12
+    approx_date: "12-24"
+    name: 德国平安夜圣诞礼赠 & 跨年聚会 (Weihnachten & Silvester)
+    type: holiday
+    lead_type: heavy_holiday
+    scenes: [12/6 圣尼古拉斯节小靴子礼, 12/24 平安夜拆礼, Wichtelgeschenk 同事交换礼]
+    gift_audiences: [全家庭成员, 办公室 Wichteln (€15-€25)]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [WEEE 电子回收注册与电池法 BattG 在旺季核查极严]
+    directions:
+      - {zh: Wichtelgeschenk 同事交换趣味保温杯/桌面暖杯垫组, market: "Wichtelgeschenke unter 20 Euro lustig", en: "secret santa gifts practical mug warmer", gift_angle: "中性德语高级灰礼盒男女通吃"}
+      - {zh: 威士忌天然花岗岩冰酒石木盒套装, market: "Whisky Steine Geschenkset Männer Holzbox", en: "whiskey stones gift set wooden box", gift_angle: "送父亲/丈夫高溢价轻小件"}
+      - {zh: 圣诞餐桌星光LED串灯与毛毡餐具袋套装, market: "Weihnachtsdeko Tisch Bestecktaschen Filz", en: "felt cutlery holders christmas table", gift_angle: "轻小耐压零破损率FBA极友好"}
+    keyword_triplets:
+      holiday_kw: "Weihnachtsgeschenke für Eltern Freunde"
+      gift_kw: "Wichtelgeschenk Kollegen Büro"
+      scene_kw: "Festliche Tischdeko Heiligabend"
+  - id: de-vatertag-hiking
+    month: 5
+    approx_date: "05-29"
+    name: 德国升天日父亲节 & 徒步礼赠季 (Vatertag & Wandern)
+    type: holiday
+    lead_type: standard
+    scenes: [男士户外徒步, 父亲节送礼, 自行车与房车出行]
+    gift_audiences: [送爸爸/丈夫, 徒步爱好者, 自行车通勤族]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [户外装备避开知名品牌商标与球队标志，工具注意 CE 与安全说明]
+    directions:
+      - {zh: 便携折叠露营凳与钓鱼坐垫, market: "faltbarer Campinghocker Angelkissen", en: "foldable camping stool fishing cushion", gift_angle: "轻量铝合金+防滑脚垫"}
+      - {zh: 自行车车把收纳包与防水手机支架, market: "Fahrrad Lenkertasche wasserdicht Handyhalter", en: "bike handlebar bag waterproof phone mount", gift_angle: "触屏透明窗+快拆卡扣"}
+      - {zh: 男士户外多功能工具礼盒, market: "Multifunktionswerkzeug Geschenk Herren Outdoor", en: "multitool gift set for men outdoor", gift_angle: "不锈钢折叠钳+便携收纳袋"}
+    keyword_triplets:
+      holiday_kw: "Vatertag Geschenk"
+      gift_kw: "Wandern Zubehör Geschenk Herren"
+      scene_kw: "Camping Ausrüstung Deutschland"
+  - id: de-adventszeit-adventskalender
+    month: 11
+    approx_date: "11-29"
+    name: 德国降临节花环 & 倒数日历礼赠高峰 (Adventszeit & Adventskalender)
+    type: holiday
+    lead_type: heavy_holiday
+    scenes: [降临节周日点蜡烛, 手工倒数日历, 圣诞市场氛围布置]
+    gift_audiences: [有娃家庭, 巧克力爱好者, 办公室圣诞礼]
+    seasonality_hint: 纯节日强时效
+    ip_cautions: [严禁使用迪士尼/哈利波特等未授权角色图案，食品接触材料须符合 LFGB]
+    directions:
+      - {zh: 可填充木质/布艺倒数日历挂袋, market: "Adventskalender zum Befüllen Stoff Holz", en: "reusable advent calendar to fill fabric wood", gift_angle: "24格编号+挂绳礼盒"}
+      - {zh: 降临节实木烛台花环摆件, market: "Adventskranz Kerzenhalter Holz modern", en: "modern wooden advent candle holder", gift_angle: "四烛位+防火隔热脚垫"}
+      - {zh: 圣诞市场热红酒香料与马克杯礼盒, market: "Glühwein Gewürz Set Tasse Geschenk", en: "mulled wine spice gift set with mug", gift_angle: "食品级玻璃罐+配方卡"}
+    keyword_triplets:
+      holiday_kw: "Adventskalender befüllen"
+      gift_kw: "Adventszeit Deko Geschenk"
+      scene_kw: "Weihnachtsmarkt Zuhause"

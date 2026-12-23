@@ -1,0 +1,257 @@
+site: UK
+label: 英国站 (UK)
+currency: GBP
+price_band_default: "£16–£38"
+events:
+  - id: uk-january-winter-home
+    month: 1
+    approx_date: "01-12"
+    name: 冬季居家节能保暖 & 新年收纳 (Winter Warmth & Reset)
+    type: season
+    lead_type: standard
+    scenes: [英国家庭防风保暖节能, 阴雨天室内晾衣除湿, 厨房抽屉收纳]
+    gift_audiences: [英国租房与老宅家庭, 居家办公人群]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [插电取暖与带英规插头产品须符合 UKCA / BS 1363 保险丝规范]
+    directions:
+      - {zh: 门底防寒隔音挡风条毛毡双面款, market: "draught excluder for doors bottom", en: "draught excluder for doors bottom", gift_angle: "免胶卡门缝可裁剪可拆洗"}
+      - {zh: 暖气片折叠挂架室内速干晾衣架, market: "radiator clothes airer drying rack", en: "radiator clothes airer drying rack", gift_angle: "防滑硅胶护套不伤暖气漆面"}
+      - {zh: 硅胶水槽防溅沥水垫英式龙头款, market: "silicone sink splash guard tap mat", en: "silicone sink splash guard tap mat", gift_angle: "加陡5度导流斜坡快干防霉"}
+    keyword_triplets:
+      holiday_kw: "winter home energy saving"
+      gift_kw: "cosy home warming gift uk"
+      scene_kw: "indoor laundry drying small flat"
+  - id: uk-valentines
+    month: 2
+    approx_date: "02-14"
+    name: 英国情人节礼赠 (Valentine's Day UK)
+    type: holiday
+    lead_type: standard
+    scenes: [伴侣浪漫礼盒, 居家烛光晚餐与泡澡放松]
+    gift_audiences: [送伴侣, 纪念日情侣]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [化妆品香薰浴盐需符合英国 SCPN 通报合规]
+    directions:
+      - {zh: 香薰融蜡暖灯英规定时调光款, market: "candle warmer lamp uk plug timer", en: "candle warmer lamp uk plug timer", gift_angle: "胡桃木底座配复古玻璃灯罩礼盒"}
+      - {zh: 双人记忆棉旅行颈枕眼罩套装, market: "couples travel pillow gift set", en: "couples travel pillow gift set", gift_angle: "周末欧洲短途游便携压缩袋"}
+      - {zh: 永生玫瑰项链收纳抽屉盒, market: "eternal rose jewellery box gift", en: "eternal rose jewellery box gift", gift_angle: "附英式烫金祝福卡"}
+    keyword_triplets:
+      holiday_kw: "valentines gifts for her uk"
+      gift_kw: "anniversary romantic keepsake box"
+      scene_kw: "date night at home decor"
+  - id: uk-mothering-sunday
+    month: 3
+    approx_date: "03-15"
+    name: 英国母亲节 (Mothering Sunday · 3月四旬期第四周日)
+    type: holiday
+    lead_type: heavy_holiday
+    scenes: [英式下午茶礼赠, 花园园艺妈妈礼物, 居家舒缓礼盒]
+    gift_audiences: [送英国妈妈/祖母 (Mum / Nan)]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [注意英国母亲节在3月而非5月，备货须在12月底至1月初发出；拼写用 Mum 不用 Mom]
+    directions:
+      - {zh: 园艺护膝软垫折叠坐凳与花艺剪礼盒, market: "garden kneeler and seat tool gift mum", en: "garden kneeler and seat tool gift mum", gift_angle: "侧边工具收纳袋配印花防刺手套"}
+      - {zh: 英式骨瓷/双层玻璃保温茶杯茶漏组, market: "glass tea mug with infuser lid gift", en: "glass tea mug with infuser lid gift", gift_angle: "碎花丝带礼盒适配下午茶"}
+      - {zh: 丝绸睡眠眼罩与护手放松礼盒架, market: "mum pamper gift set silk eye mask", en: "mum pamper gift set silk eye mask", gift_angle: "刺绣礼盒留存当梳妆收纳"}
+    keyword_triplets:
+      holiday_kw: "mothers day gifts for mum uk"
+      gift_kw: "lovely gifts for nan from grandchildren"
+      scene_kw: "afternoon tea garden lover gift"
+  - id: uk-easter-spring-garden
+    month: 4
+    approx_date: "04-12"
+    name: 复活节长假 & 英式花园季 (Easter & UK Garden Season)
+    type: holiday
+    lead_type: standard
+    scenes: [后院花园布置, 观鸟喂食器, 复活节家庭寻蛋]
+    gift_audiences: [英式花园主, 观鸟爱好者, 亲子家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [儿童玩具需 UKCA 标志与安全说明]
+    directions:
+      - {zh: 防松鼠金属户外野鸟喂食器, market: "squirrel proof bird feeder heavy duty", en: "squirrel proof bird feeder heavy duty", gift_angle: "重力感应自动闭合投食口"}
+      - {zh: 窗户吸盘透明观鸟屋喂食盒, market: "window bird feeder strong suction cups", en: "window bird feeder strong suction cups", gift_angle: "可抽拉食槽免拆清洗"}
+      - {zh: 太阳能英式花园篱笆壁灯套装, market: "solar fence lights outdoor waterproof", en: "solar fence lights outdoor waterproof", gift_angle: "适应英国阴天高转化单晶硅板"}
+    keyword_triplets:
+      holiday_kw: "easter gifts for kids uk"
+      gift_kw: "british bird watching garden gift"
+      scene_kw: "patio fence solar lighting"
+  - id: uk-bank-holidays-outdoor
+    month: 5
+    approx_date: "05-25"
+    name: 五月银行假日露营野餐季 (May Bank Holidays & Caravan)
+    type: season
+    lead_type: standard
+    scenes: [房车露营 (Caravanning), 公园草坪野餐, 烧烤聚会]
+    gift_audiences: [英国露营房车族, 遛狗户外人群]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [户外折叠椅凳注意承重安全测试]
+    directions:
+      - {zh: 防风折叠露营野餐保温冰包双肩袋, market: "insulated picnic backpack cooler bag", en: "insulated picnic backpack cooler bag", gift_angle: "自带防水野餐垫挂扣与开瓶器"}
+      - {zh: 狗狗车载后备箱防泥防水垫, market: "dog boot liner protector waterproof", en: "dog boot liner protector waterproof", gift_angle: "加长保险杠防刮垂帘适合英国雨天遛狗"}
+      - {zh: 房车露营可折叠硅胶沥水洗菜篮, market: "collapsible washing up bowl draining board", en: "collapsible washing up bowl draining board", gift_angle: "折叠后仅3cm厚带旋转排水塞"}
+    keyword_triplets:
+      holiday_kw: "bank holiday camping essentials"
+      gift_kw: "campervan motorhome accessories gift"
+      scene_kw: "waterproof park picnic gear"
+  - id: uk-fathers-day
+    month: 6
+    approx_date: "06-21"
+    name: 英国父亲节 & 夏季赛事观赛 (Father's Day & Summer Sport)
+    type: holiday
+    lead_type: standard
+    scenes: [父亲节实用礼盒, 花园烧烤啤酒聚会, 高尔夫/骑行运动]
+    gift_audiences: [送英国老爸 (Dad / Grandad)]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [严禁英超/温网等赛事商标]
+    directions:
+      - {zh: 高尔夫球杆清洁毛巾刷具记分配件礼盒, market: "golf accessories gift set for men", en: "golf accessories gift set for men", gift_angle: "伸缩扣挂球包礼盒装"}
+      - {zh: 精酿啤酒冰镇保温保冷不锈钢套杯, market: "beer bottle cooler holder stainless steel", en: "beer bottle cooler holder stainless steel", gift_angle: "内置开瓶器适配英标瓶罐"}
+      - {zh: 多功能迷你棘轮螺丝刀随身工具盒, market: "mini ratchet screwdriver set pocket", en: "mini ratchet screwdriver set pocket", gift_angle: "高扭矩铬钒钢磁吸收纳盒"}
+    keyword_triplets:
+      holiday_kw: "fathers day gifts from daughter son uk"
+      gift_kw: "dad shed gardening diy gift"
+      scene_kw: "summer garden pub bbq"
+  - id: uk-prime-day-travel
+    month: 7
+    approx_date: "07-15"
+    name: Amazon UK Prime Day & 欧洲暑期度假旅行季
+    type: platform_mega
+    lead_type: standard
+    scenes: [廉航随身登机包 (Ryanair/EasyJet 尺寸), 海滩度假, 教师期末谢礼]
+    gift_audiences: [英国飞欧洲度假旅客, 学年末谢师家长 (End of Term Teacher Gifts)]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [标注航司尺寸仅可用客观尺寸或 fits cabin underseat 合规表述]
+    directions:
+      - {zh: 40x20x25 座下免托运登机折叠旅行双肩包, market: "cabin bag 40x20x25 underseat backpack", en: "cabin bag 40x20x25 underseat backpack", gift_angle: "180度箱式全开+湿衣独立隔层"}
+      - {zh: 英国学年末谢师托特包书签保温杯礼盒, market: "thank you teacher gift set end of term", en: "thank you teacher gift set end of term", gift_angle: "7月中旬英国放暑假前刚需冲量"}
+      - {zh: 便携挂脖/手持静音制冷小风扇, market: "portable mini handheld fan rechargeable", en: "portable mini handheld fan rechargeable", gift_angle: "折叠桌面支架地铁通勤刚需"}
+    keyword_triplets:
+      holiday_kw: "end of term teacher gifts uk"
+      gift_kw: "holiday travel essentials flight"
+      scene_kw: "underseat cabin luggage organizer"
+  - id: uk-summer-day-trips
+    month: 8
+    approx_date: "08-15"
+    name: 暑期家庭短途游与海滨野餐 (Summer Day Trips)
+    type: season
+    lead_type: standard
+    scenes: [海滨一日游, 家庭野餐, 自驾往返时分装湿衣和鞋]
+    gift_audiences: [亲子出游家庭, 海边度假者, 露营爱好者]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [使用原创图案，防水等级和承重须有实测依据]
+    directions:
+      - {zh: 折叠野餐垫配可拆肩带, market: "foldable picnic blanket with strap", en: "foldable picnic blanket with strap", gift_angle: "加可拆洗外袋，便于抖掉草屑和沙粒"}
+      - {zh: 干湿分区沙滩收纳袋, market: "wet dry beach bag", en: "wet dry beach bag", gift_angle: "内袋可拆，回家后单独清洗"}
+      - {zh: 汽车后备箱折叠鞋靴收纳盒, market: "car boot shoe organiser", en: "car trunk shoe organizer", gift_angle: "可取出底托，方便清理沙土"}
+    keyword_triplets:
+      holiday_kw: "summer holiday essentials"
+      gift_kw: "family picnic gifts"
+      scene_kw: "seaside day trip accessories"
+  - id: uk-back-to-school-uni
+    month: 9
+    approx_date: "09-03"
+    name: 英国9月返校季 & 大学新生周 (Back to School & Freshers)
+    type: season
+    lead_type: standard
+    scenes: [9月初中小学返校制服姓名贴收纳, 9月底大学 Freshers 宿舍厨房寝具]
+    gift_audiences: [学生家长, 英国大学住宿新生]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [食品容器符合英国食品接触材料标准]
+    directions:
+      - {zh: 儿童书包防雨罩与运动水壶便当组, market: "kids school water bottle leakproof bpa free", en: "kids school water bottle leakproof bpa free", gift_angle: "一键弹盖带安全锁防书包漏水"}
+      - {zh: 大学宿舍衣柜悬挂式多层收纳袋与洗衣篓, market: "university room essentials hanging wardrobe organiser", en: "university room essentials hanging wardrobe organiser", gift_angle: "重型双钩承重折叠省空间"}
+      - {zh: 免熨烫衣物姓名印章/耐水洗标签贴套装, market: "clothing name labels stamp kids school", en: "clothing name labels stamp kids school", gift_angle: "深浅色校服双面可用"}
+    keyword_triplets:
+      holiday_kw: "back to school supplies uk"
+      gift_kw: "uni freshers kitchen bedroom essentials"
+      scene_kw: "school uniform stationery organiser"
+  - id: uk-autumn-rain-cosy
+    month: 10
+    approx_date: "10-15"
+    name: 英国秋雨季防潮 & 万圣节 (Autumn Wet Season & Halloween)
+    type: holiday
+    lead_type: standard
+    scenes: [玄关雨具靴子收纳, 车窗除雾防潮, 万圣节亲子装扮]
+    gift_audiences: [有玄关泥靴家庭, 通勤车主, 万圣节家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [万圣节服饰需符合英国儿童玩具/服饰阻燃 EN71-2 要求]
+    directions:
+      - {zh: 玄关雨靴泥鞋防脏沥水托盘垫组, market: "boot tray mat waterproof indoor entryway", en: "boot tray mat waterproof indoor entryway", gift_angle: "高边防溢凸起沥水槽易冲洗"}
+      - {zh: 可重复微波烘干车载除湿防雾吸湿包, market: "car dehumidifier bag reusable", en: "car dehumidifier bag reusable", gift_angle: "变色湿度指示窗英国秋冬爆款"}
+      - {zh: 万圣节窗贴南瓜灯串室内外布置套装, market: "halloween window lights decorations indoor", en: "halloween window lights decorations indoor", gift_angle: "电池盒定时6小时自动亮灭"}
+    keyword_triplets:
+      holiday_kw: "halloween decorations indoor uk"
+      gift_kw: "cosy autumn home hallway decor"
+      scene_kw: "muddy boot umbrella hallway storage"
+  - id: uk-bonfire-black-friday
+    month: 11
+    approx_date: "11-26"
+    name: 篝火之夜 (11/5) & 英国黑五礼品抢购周 (Bonfire & Black Friday)
+    type: platform_mega
+    lead_type: heavy_holiday
+    scenes: [户外篝火保暖热饮, 黑五提前采购圣诞全家礼物]
+    gift_audiences: [英国圣诞早鸟采购者, 冬季户外遛狗人群]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [LED 充电产品确保电池合规与英标充电说明]
+    directions:
+      - {zh: 夜间遛狗LED反光发光防雨项圈/背带, market: "led dog collar rechargeable waterproof", en: "led dog collar rechargeable waterproof", gift_angle: "英国冬令时下午4点天黑刚需"}
+      - {zh: 暖手宝便携双面发热口袋移动电源款, market: "rechargeable hand warmers magnetic twin", en: "rechargeable hand warmers magnetic twin", gift_angle: "磁吸一分为二双手同时暖"}
+      - {zh: 超柔法兰绒带袖穿戴式懒人毛毯披肩, market: "oversized wearable blanket hoodie adults", en: "oversized wearable blanket hoodie adults", gift_angle: "真空压缩加彩盒省FBA体积"}
+    keyword_triplets:
+      holiday_kw: "black friday christmas gift ideas uk"
+      gift_kw: "winter dog walker warming gifts"
+      scene_kw: "dark evening safety outdoor gear"
+  - id: uk-christmas-boxing-day
+    month: 12
+    approx_date: "12-25"
+    name: 英国圣诞节 & 节礼日大促 (Christmas & Boxing Day)
+    type: holiday
+    lead_type: heavy_holiday
+    scenes: [Secret Santa 办公室交换礼物 (£10-£20), 圣诞餐桌拉炮装饰, 节礼日收纳]
+    gift_audiences: [同事 Secret Santa, 全家圣诞互赠, 圣诞装饰收纳家庭]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [圣诞灯饰若插墙电须 UKCA 合格]
+    directions:
+      - {zh: Secret Santa 趣味桌面解压/咖啡保温礼盒, market: "secret santa gifts under 15 pounds", en: "secret santa gifts under 15 pounds", gift_angle: "男女通用幽默精致包装免二次打包"}
+      - {zh: 可重复填充DIY环保布艺圣诞拉炮套装, market: "reusable fabric christmas crackers fill your own", en: "reusable fabric christmas crackers fill your own", gift_angle: "刺绣丝带每年复用迎合英国环保风"}
+      - {zh: 节后圣诞树与花环牛津布加厚防尘收纳袋, market: "christmas tree storage bag heavy duty", en: "christmas tree storage bag heavy duty", gift_angle: "Boxing Day 至1月中旬持续热销"}
+    keyword_triplets:
+      holiday_kw: "secret santa gifts uk"
+      gift_kw: "stocking fillers for adults kids"
+      scene_kw: "christmas dinner table decorations"
+  - id: uk-spring-bank-holiday
+    month: 5
+    approx_date: "05-25"
+    name: 五月银行假日 & 半学期亲子出游季 (Spring Bank Holiday & Half Term)
+    type: holiday
+    lead_type: standard
+    scenes: [英式宅度假, 花园野餐, 亲子半学期活动]
+    gift_audiences: [有娃家庭, 园艺爱好者, 露营车主]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [户外用品勿用未授权卡通图案，野餐垫注意儿童产品安全标识]
+    directions:
+      - {zh: 英式花园防水野餐垫与防潮收纳袋, market: "waterproof picnic blanket garden storage bag", en: "waterproof picnic blanket garden storage bag", gift_angle: "折叠手提+防沙易擦洗"}
+      - {zh: 半学期亲子户外寻宝观察套装, market: "kids outdoor nature explorer kit half term", en: "kids outdoor nature explorer kit half term", gift_angle: "放大镜指南针收纳腰带"}
+      - {zh: 庭院折叠露营推车与防雨罩, market: "foldable garden trolley cart waterproof cover", en: "foldable garden trolley cart waterproof cover", gift_angle: "加厚牛津布+承重轮组"}
+    keyword_triplets:
+      holiday_kw: "may half term activities"
+      gift_kw: "uk garden gifts for family"
+      scene_kw: "british garden picnic setup"
+  - id: uk-boxing-day-sales
+    month: 12
+    approx_date: "12-26"
+    name: 节礼日促销 & 新年家居整理季 (Boxing Day Sales & New Year Reset)
+    type: platform_mega
+    lead_type: standard
+    scenes: [节后清仓囤货, 新年收纳断舍离, 冬季居家保暖]
+    gift_audiences: [换新家庭, 租房上班族, 健身自律人群]
+    seasonality_hint: 偏季常青推荐
+    ip_cautions: [打折季文案不要使用未授权品牌词与奢侈品牌比价]
+    directions:
+      - {zh: 衣柜收纳真空压缩袋与防潮除味剂, market: "vacuum storage bags wardrobe moisture absorber", en: "vacuum storage bags wardrobe moisture absorber", gift_angle: "手泵两用+防虫防霉"}
+      - {zh: 冬季门窗防风密封条与节能挡风帘, market: "draft excluder door seal energy saving", en: "draft excluder door seal energy saving", gift_angle: "免打孔自粘+裁剪设计"}
+      - {zh: 新年目标打卡磁吸周计划板, market: "new year resolution magnetic weekly planner board", en: "new year resolution magnetic weekly planner board", gift_angle: "干擦马克笔+磁吸配件"}
+    keyword_triplets:
+      holiday_kw: "boxing day deals"
+      gift_kw: "new year home reset gift"
+      scene_kw: "january home organisation"

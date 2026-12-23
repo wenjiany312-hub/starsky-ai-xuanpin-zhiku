@@ -156,6 +156,25 @@ async def get_task_report(task_id: str):
     return {"task_id": task_id, "content": report_file.read_text(encoding="utf-8")}
 
 
+@router.get("/tasks/{task_id}/launch-strategy", summary="选品结论页推新与广告策略骨架（按已有成本事实生成，不消耗取数额度）")
+async def get_launch_strategy(task_id: str):
+    from app.core import launch_strategy
+    task = _task_or_404(task_id)
+    if not task.run_dir:
+        raise HTTPException(status_code=404, detail="该运行还没有可复用的事实数据")
+    base = (settings.RUNS_DIR / task_id).resolve()
+    path = (base / "facts.json").resolve()
+    if base not in path.parents or not path.is_file():
+        raise HTTPException(status_code=404, detail="事实数据文件不存在")
+    import json as _json
+    try:
+        saved = _json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"事实数据读取失败：{exc}")
+    facts = dict(saved.get("facts") or {})
+    return launch_strategy.build_strategy(facts, task.verdict or {}, facts.get("cost_model"))
+
+
 @router.get("/tasks/{task_id}/files/{name}", summary="下载运行目录中的产物（报告/证据/事实/结论）")
 async def get_run_file(task_id: str, name: str):
     task = _task_or_404(task_id)

@@ -540,6 +540,761 @@ def _voc_scan_status():
             voc_service.VOC_DIR = old
 
 
+@check("工程底座：Mac 打包版本号与 APP_VERSION 自动同步，外挂语料路径支持环境变量与本机探测")
+def _base_foundation_sync():
+    root = Path(__file__).resolve().parents[1]
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    import make_mac_app
+    from app.core.config import settings
+    assert make_mac_app.VERSION == settings.APP_VERSION, (make_mac_app.VERSION, settings.APP_VERSION)
+    kb_candidates = settings.resolve_selection_kb_paths()
+    assert any("06-选品知识库" in str(p) for p in kb_candidates), kb_candidates
+    voc_dir = settings.resolve_voc_data_dir()
+    assert "voc-data" in str(voc_dir), voc_dir
+
+
+@check("灵感雷达第一轨：6国站点目录、巨头/财经降噪、日德三语保留与自定义 Skill 防内网 SSRF")
+def _radar_track1_safety_and_i18n():
+    import asyncio
+    from app.core.radar_catalog import (
+        SUPPORTED_SITES, get_site_catalog, calc_cost_tier,
+        is_clean_product_signal, normalize_signal_keywords,
+    )
+    from app.core.radar_collectors import execute_yaml_skill
+
+    assert SUPPORTED_SITES == ("US", "UK", "DE", "JP", "CA", "AU")
+    for s in SUPPORTED_SITES:
+        cat = get_site_catalog(s)
+        assert cat["code"] == s and len(cat["platforms"]) >= 8, (s, cat)
+
+    assert calc_cost_tier(2, False)["tier"] == "light"
+    assert calc_cost_tier(5, False)["tier"] == "balanced"
+    assert calc_cost_tier(8, True)["tier"] == "deep"
+
+    # 巨头垄断与财经八卦必须拦掉
+    assert not is_clean_product_signal("Amazon Gift Card $50", "US")
+    assert not is_clean_product_signal("Apple AirPods Pro 2 Case Apple Watch", "US")
+    assert not is_clean_product_signal("Amazon Q3 quarterly earnings stock surge tariff news", "US")
+
+    # 正常英/德/日实体商品必须保留且三语词槽不丢字
+    assert is_clean_product_signal("silicone sink splash guard", "US")
+    assert is_clean_product_signal("Spülbecken Spritzschutz Silikon", "DE")
+    assert is_clean_product_signal("珪藻土 水切りマット キッチン", "JP")
+
+    jp_kw = normalize_signal_keywords("珪藻土 水切りマット", "JP")
+    assert "珪藻土" in jp_kw["keyword_market"], jp_kw
+    de_kw = normalize_signal_keywords("Spülbecken Spritzschutz", "DE")
+    assert "Spülbecken" in de_kw["keyword_market"], de_kw
+
+    # 自定义 YAML 采集 Skill 严禁请求内网或非 https 地址
+    for bad_url in ("http://127.0.0.1:8006/health", "https://192.168.1.1/feed.xml", "file:///etc/passwd"):
+        try:
+            asyncio.run(execute_yaml_skill({"id": "bad", "name": "bad", "mode": "rss", "url": bad_url}, "US"))
+            raise AssertionError(f"未拦截危险地址: {bad_url}")
+        except ValueError:
+            pass
+
+
+@check("灵感雷达第二轨与接口：站点 MCP 可用性过滤、国家码 GB/EU 映射、泛价格带防误算与试用保护")
+def _radar_track2_and_api():
+    from fastapi.testclient import TestClient
+    from main import app
+    from app.core import connectors as conn_mod
+    from app.service.radar_service import build_workbench_params
+
+    # 1) 站点过滤：JP 只有 TikTok；AU 无雷达 MCP 爆款；DE Temu 映射为 EU；UK TikTok 映射为 GB
+    jp_caps = {c["capability"] for c in conn_mod.available_radar_mcp("JP", include_offline=True)}
+    assert jp_caps == {"radar.tiktok_trending"}, jp_caps
+    au_caps = {c["capability"] for c in conn_mod.available_radar_mcp("AU", include_offline=True)}
+    assert au_caps == set(), au_caps
+    ca_caps = {c["capability"]: c["connectors"] for c in conn_mod.available_radar_mcp("CA", include_offline=True)}
+    assert ca_caps == {"radar.potential_products": ["xydc"]}, ca_caps
+
+    sorftime_def = conn_mod._BY_ID["sorftime"]
+    tk_uk_args = conn_mod._adapt_args(sorftime_def, "radar.tiktok_trending", {"keyword": "desk lamp", "country": "UK"})
+    assert tk_uk_args["site"] == "GB" and tk_uk_args["name"] == "desk lamp", tk_uk_args
+    temu_de_args = conn_mod._adapt_args(sorftime_def, "radar.temu_trending", {"keyword": "desk lamp", "country": "DE"})
+    assert temu_de_args["site"] == "EU" and temu_de_args["name"] == "desk lamp", temu_de_args
+
+    # 2) 日本站泛价格带 ¥2400-¥5800 绝不塞进美元 sale 参数
+    q = build_workbench_params({
+        "site": "JP", "title_zh": "硅藻土沥水垫", "keyword_market": "珪藻土 水切りマット",
+        "keyword_en": "diatomite drying mat", "keyword_zh": "硅藻土沥水垫",
+        "platform_label": "Amazon JP ABA", "metrics": {"price_hint": "¥2400-¥5800", "unit_price_exact": None},
+        "recommended_pack_id": "starsky-s1-quick",
+    })
+    assert "sale" not in q and q["market"] == "JP" and q["kw"] == "珪藻土 水切りマット" and q["kw_en"] == "diatomite drying mat", q
+    assert "¥2400-¥5800" in q["source_note"], q
+
+    # 3) API 路由与只读免拦校验
+    client = TestClient(app)
+    r_cat = client.get("/api/v1/radar/catalog?site=DE")
+    assert r_cat.status_code == 200 and r_cat.json()["site"]["code"] == "DE"
+    r_lat = client.get("/api/v1/radar/latest?site=US")
+    assert r_lat.status_code == 200
+
+
+@check("6国选品日历与风暴：跨年备货窗口倒排、南北半球本地化节日、LLM离线兜底与随包打包")
+def _calendar_6_sites_and_year_wrap():
+    import asyncio
+    import datetime
+    import importlib.util
+    from fastapi.testclient import TestClient
+    from main import app
+    from app.service import calendar_service
+
+    # 1) 6 国 YAML 齐全且包含各国标志性差异节点
+    for s in ("US", "UK", "DE", "JP", "CA", "AU"):
+        cal = calendar_service.load_calendar(s)
+        assert {e["month"] for e in cal["events"]} == set(range(1, 13)), s
+
+    uk_months = {e["id"]: e["month"] for e in calendar_service.load_calendar("UK")["events"]}
+    assert any(m == 3 and "mother" in eid for eid, m in uk_months.items()), uk_months
+    ca_months = {e["id"]: e["month"] for e in calendar_service.load_calendar("CA")["events"]}
+    assert any(m == 10 and "thanksgiving" in eid for eid, m in ca_months.items()), ca_months
+    au_events = calendar_service.load_calendar("AU")["events"]
+    assert any("eofys" in e["id"] or "财年" in e["name"] for e in au_events), au_events
+
+    # 2) 跨年倒排测试：12 月 21 日看次年 3 月节日，days_until 必须是正数且命中黄金备货窗
+    dec21 = datetime.date(2026, 12, 21)
+    win = calendar_service.list_events_with_windows("US", today=dec21, lead_days=85)
+    mar_events = [e for e in win["events"] if e["month"] == 3]
+    assert mar_events and all(60 <= e["days_until"] <= 110 for e in mar_events), mar_events
+    assert any(e["window_status"] == "golden_sea" for e in win["events"]), win["golden_events"]
+
+    # 3) 离线规则兜底头脑风暴（不联网调 LLM 也能产出结构化三语礼品候选卡）
+    from unittest.mock import patch
+    with tempfile.TemporaryDirectory() as tmp, patch.object(calendar_service, "HISTORY_PATH", Path(tmp) / "history.json"):
+        res = asyncio.run(calendar_service.brainstorm_holiday_gifts(
+            "JP", calendar_service.load_calendar("JP")["events"][2]["id"],
+            audience="独居上班族", use_radar_signals=False, verify_with_mcp=False, allow_llm=False))
+        assert calendar_service.list_brainstorms() == [res]
+    assert res["generated_by"] == "rule_fallback" and len(res["candidates"]) >= 3, res
+    c0 = res["candidates"][0]
+    assert c0["keyword_market"] and c0["keywords"]["gift_kw"] and c0["workbench_query"]["pack"] == "seasonal-window", c0
+
+    # 4) HTTP 接口只读可用 & 发布包带齐日历与雷达插件目录
+    client = TestClient(app)
+    r = client.get("/api/v1/calendar/events?site=AU&lead_days=85")
+    assert r.status_code == 200 and len(r.json()["events"]) >= 10
+
+    tool = Path(__file__).resolve().parents[1] / "tools" / "package_release.py"
+    if tool.exists():
+        spec = importlib.util.spec_from_file_location("package_release", tool)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        packed = {p.as_posix() for p in mod.collect("mac")}
+        assert "config/calendars/US.yaml" in packed and "config/calendars/JP.yaml" in packed, packed
+        assert "config/radar_skills/crowdfunding_gadgets.yaml" in packed, packed
+        assert "config/fee_tables/US.yaml" in packed and "config/fee_tables/JP.yaml" in packed, packed
+        assert "config/compliance/checklists.yaml" in packed, packed
+
+
+@check("雷达来源可信度：排名缺失留空、只选 MCP 不拉默认源、日德实测价和零销量")
+def _radar_data_quality():
+    import asyncio
+    import httpx
+    from unittest.mock import AsyncMock, patch
+    from app.core import radar_collectors as collectors
+    from app.core.radar_catalog import has_product_noun, is_clean_product_signal, normalize_signal_keywords
+    from app.service.radar_service import _parse_mcp_items
+
+    assert not is_clean_product_signal("年末跨境邮政包裹延误")
+    assert not has_product_noun("ブラッククローバー", "JP")
+    assert not has_product_noun("Quarterly marketplace report", "US")
+    assert has_product_noun("Spülbecken Spritzschutz", "DE")
+    assert has_product_noun("収納ボックス", "JP")
+    assert normalize_signal_keywords("収納ボックス", "JP")["keyword_zh"] == "收纳盒"
+
+    html = "".join(
+        f'<div class="table-body-item"><a class="table-body-item-words-word">{term}</a>'
+        f'<div class="table-body-item-rank">{spans}</div></div>'
+        for term, spans in [
+            ("silicone mat", "<span>—</span><span>15</span>"),
+            ("sink rack", "<span>1,234</span>"),
+            ("dish organizer", "<span>123</span><span>222</span>"),
+        ]
+    )
+    fake = AsyncMock()
+    fake.get.return_value = httpx.Response(200, text=html)
+    rows, status = asyncio.run(collectors.fetch_amz123_aba("US", fake))
+    assert status["count"] == 3 and rows[0]["metrics"]["rank_delta"] == 99, status
+    assert rows[1]["metrics"]["aba_rank"] == 1234 and rows[1]["metrics"]["rank_delta"] is None
+    assert rows[2]["metrics"]["aba_rank"] is None and "持平" not in rows[2]["summary"]
+    with patch.object(collectors.httpx, "AsyncClient", side_effect=AssertionError("多余公开源请求")):
+        assert asyncio.run(collectors.collect_first_track("US", [])) == ([], [], [])
+    with patch.object(collectors.ArcticShift, "search", autospec=True, return_value=[
+        {"title": "desk organizer", "subreddit": "BuyItForLife", "id": "xyz", "score": 8}
+    ]) as search:
+        rows, status = asyncio.run(collectors.fetch_reddit_arctic("US"))
+        assert search.await_count == 2 and status["status"] == "ok" and rows[0]["recommended_pack_id"] == "voc-reddit-lead"
+    def item(site, **row):
+        return _parse_mcp_items(site, "radar.potential_products", "xydc", [{"title": "dish rack", **row}])[0]
+    jp = item("JP", price="¥4,100", monthly_sales=0)
+    assert jp["workbench_query"]["sale"] == "27.06" and jp["metrics"]["monthly_sales"] == 0
+    assert item("DE", price="19,99 €")["workbench_query"]["sale"] == "21.59"
+    for row in ({"price": "¥2,400–¥5,800"}, {"min_price": 2500}, {"price": 500, "currency": "UNKNOWN"}):
+        assert "sale" not in item("JP", **row)["workbench_query"]
+
+
+@check("选品日历端到端：自定义周期、跨站拒绝、只用今日雷达、趋势证据与试用计数隔离")
+def _calendar_handoff():
+    import datetime
+    from unittest.mock import patch
+    from fastapi.testclient import TestClient
+    from main import app
+    from app.core import license as license_service
+    from app.core.connectors import CapabilityResult
+    from app.service import calendar_service as cal
+
+    client = TestClient(app)
+    events = client.get("/api/v1/calendar/events?site=JP&lead_days=110").json()
+    assert all(e["window_status"] == "golden_sea" and e["order_deadline_date"] >= events["as_of"]
+               for e in events["golden_events"])
+    event = events["events"][2]
+    body = {"site": "JP", "event_id": event["id"], "lead_days": 110, "verify_with_mcp": True}
+    snapshot = {"fetched_at": "2001-01-01T08:00:00", "aba_keywords": [
+        {"title_zh": "沥水垫", "keyword_market": "珪藻土 水切りマット", "keyword_en": "drying mat"}]}
+    trend = CapabilityResult("market.keyword_trend", True, connector="sif", data={
+        "latest": {"search_volume": 11}, "search_volumes": [10] * 4 + [11] * 4})
+    with (tempfile.TemporaryDirectory() as tmp,
+          patch.object(cal, "HISTORY_PATH", Path(tmp) / "history.json"),
+          patch.object(cal.radar_service, "get_latest", return_value=snapshot),
+          patch.object(cal.llm_gateway, "chat", return_value={"content": "[]"}),
+          patch.object(cal.connector_registry, "available_capabilities", return_value={"market.keyword_trend": ["sif"]}),
+          patch.object(cal.connector_registry, "call", return_value=trend) as calls,
+          patch.object(license_service, "require_active") as auth,
+          patch.object(license_service, "note_run") as counter):
+        assert client.post("/api/v1/calendar/brainstorm", json={**body, "site": "US"}).status_code == 422
+        rec = client.post("/api/v1/calendar/brainstorm", json=body).json()
+        assert rec["lead_days"] == 110 and rec["order_deadline_date"] == event["order_deadline_date"]
+        assert rec["radar_signals_used"] == 0 and 0 < calls.await_count <= 5
+        cand = rec["candidates"][0]
+        assert cand["mcp_trend"]["trend_pct"] == 10 and "sale" not in cand["workbench_query"]
+        snapshot["fetched_at"] = datetime.datetime.now().isoformat()
+        rec = client.post("/api/v1/calendar/brainstorm", json={**body, "verify_with_mcp": False}).json()
+        assert rec["radar_signals_used"] == 1 and rec["candidates"][-1]["workbench_query"]["kw"] == "珪藻土 水切りマット"
+        assert auth.call_count == 3
+        counter.assert_not_called()
+
+
+@check("雷达增强按站点过滤且同一能力最多请求一次")
+def _radar_mcp_budget():
+    import asyncio
+    from unittest.mock import patch
+    from app.core import connectors as conn
+    cap = "radar.potential_products"
+    reg = conn.connector_registry
+    with (patch.object(reg, "_bound"), patch.object(reg, "_enabled", return_value=True),
+          patch.object(conn, "user_routes", return_value={cap: ["sorftime", "xydc"]}),
+          patch.object(conn._BY_ID["sorftime"], "server_id", "sorftime"),
+          patch.object(conn._BY_ID["xydc"], "server_id", "xydc"),
+          patch.object(reg, "_call_tool", side_effect=RuntimeError("offline")) as call):
+        for site, expected in [("CA", "xydc"), ("US", "sorftime")]:
+            call.reset_mock()
+            result = asyncio.run(reg.call(cap, {"country": site, "keyword": "desk rack"}))
+            assert not result.ok and call.await_count == 1 and call.await_args.args[0] == expected
+
+
+@check("跨 Agent 扫描和同步：隐藏凭据、去重、禁止覆盖及扫描后偷换命令")
+def _mcp_import():
+    import json
+    from unittest.mock import patch
+    from app.core import mcp_import as imp
+    from app.api.v1.mcp import _mask
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "config.toml"
+        source.write_text('[mcp_servers.sif]\nurl="https://mcp.example/SECRET?auth=SECRET"\n'
+                          '[mcp_servers.sif.http_headers]\nAuthorization="SECRET"\n'
+                          '[mcp_servers.offline]\nenabled=false\ncommand="ignored"\n')
+        other = Path(tmp) / "mcp_config.json"
+        other.write_text(json.dumps({"mcpServers": {
+            "local_test": {"command": "/bin/echo", "args": ["SECRET"], "env": {"key": "SECRET"}},
+            "sif-mcp": {"serverUrl": "https://another.example/sif"},
+        }}))
+        bad = Path(tmp) / "bad.json"
+        bad.write_text("{")
+        with patch.object(imp, "_locations", return_value=[
+            ("Codex", source, "mcp_servers"), ("Antigravity", other, "mcpServers"), ("Cursor", bad, "mcpServers")
+        ]):
+            preview, choices = imp.scan({}, [])
+            assert "SECRET" not in json.dumps(preview) and preview["hosts"][-1]["error"]
+            tokens = {r["id"]: r["token"] for r in preview["items"]}
+            assert tokens["offline"] not in choices
+            selected = imp.select([tokens["sif"], tokens["local_test"]], choices)
+            assert selected[0]["headers"]["Authorization"] == "SECRET" and selected[1]["args"] == ["SECRET"]
+            assert "SECRET" not in json.dumps([_mask(s) for s in selected])
+            for invalid in ([tokens["sif"], tokens["sif-mcp"]], ["unknown"]):
+                try:
+                    imp.select(invalid, choices)
+                except ValueError:
+                    continue
+                assert False, "不应接受重复或未知条目"
+            other.write_text(other.read_text().replace("/bin/echo", "/bin/other"))
+            _, now = imp.scan({"sif": selected[0]}, [])
+            assert tokens["local_test"] not in now and len(now) == 1
+
+
+@check("Cockpit Tools 仅按本机启用状态读取，禁止改写目标主机或泄漏密钥")
+def _cockpit_local():
+    from unittest.mock import patch
+    from app.core.llm_gateway import LLMGateway, LLMError
+    with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_value=Path(tmp)):
+        gw = LLMGateway()
+        assert not gw.is_configured("cockpit")
+        config = Path(tmp) / ".cockpit_tools/codex_local_access.json"
+        config.parent.mkdir()
+        config.write_text('{"enabled":true,"apiKey":"SECRET","port":51541,"host":"remote.invalid"}')
+        assert gw.provider_config("cockpit")["base_url"] == "http://127.0.0.1:51541/v1"
+        assert "SECRET" not in str(gw.providers_summary())
+        try:
+            gw.update_provider("cockpit", base_url="https://remote.invalid")
+        except LLMError:
+            pass
+        else:
+            assert False
+        config.write_text('{"enabled":false,"apiKey":"SECRET","port":51541}')
+        assert not gw.is_configured("cockpit")
+
+
+@check("英国 Wayfair 新闻只保留本站商品，折扣报道不自动填价")
+def _wayfair():
+    import asyncio, httpx
+    from app.core import radar_catalog as catalog, radar_collectors as rc
+    from app.service.radar_service import build_workbench_params
+    for site in catalog.SUPPORTED_SITES:
+        channels = [p for p in catalog.get_site_catalog(site)["platforms"] if p["id"] == "wayfair_uk"]
+        assert bool(channels) == (site == "UK")
+        if channels:
+            plat = channels[0]
+    xml = """<rss><channel><item><title>Wayfair outdoor sofa cut from £300 to £140</title>
+    <link>https://news.example/sofa</link></item><item><title>Other store sofa</title>
+    <link>https://news.example/other</link></item></channel></rss>"""
+    async def collect():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, text=xml))) as client:
+            return await rc.fetch_public_platform_rss("UK", plat, client)
+    items, st = asyncio.run(collect())
+    assert len(items) == 1 and st["count"] == 1 and items[0]["keyword_market"] == "outdoor sofa"
+    assert "sale" not in build_workbench_params(items[0])
+
+
+@check("非美站未确认币种的竞品价格不自动作为美元价")
+def _market_currency_guard():
+    from app.core import facts
+    src = {"competition": {"eid": "EV-02", "connector": "sif", "payload": {
+        "top_competitors": [{"asin": "B012345678", "price": 16.99}]}}}
+    assert facts.build(src)["facts"]["avg_price_usd"] == 16.99
+    assert not facts.build({**src, "target_market": "UK"})["facts"].get("avg_price_usd")
+
+
+@check("真实采集回归：分段小数、材质冲突、相框误命中、优先同档期雷达词")
+def _selection_regressions():
+    from app.core import facts
+    from app.service.calendar_service import _matching_signals
+    rows = {"offers": [{"title": "花园水管挂架 "+mat, "price_hint": hint, "card_text": text}
+                       for mat, hint, text in [("铁艺", "3", "¥ 3 .28 运费2元"), ("金属", "13", "¥ 13 .8"), ("塑料", "1", "¥ 1 .55")]]}
+    args = dict(query="花园水管挂架", product="金属水管挂架")
+    result = facts.parse_1688(rows, **args)
+    assert result["supply_offers"] == 2 and result["supply_price_cny_median"] == 8.54
+    assert sorted(r["price_cny"] for r in facts.supply_offer_cards(rows, **args)) == [3.28, 13.8]
+    kw = "garden hose holder wall mount"
+    assert not facts.voc_relevant("DIY Picture Frame Holder Wall Mount", kw)
+    assert facts.voc_relevant("My garden hose holder is falling off the wall", kw)
+    snap = {"product_signals": [{"keyword_market": "toy"}] * 5, "mcp_items": [
+        {"keyword_market": "clothing"}] * 6 + [{"keyword_market": "garden tools"}]}
+    assert _matching_signals(snap, {"name": "Garden season"}, "") == [{"keyword_market": "garden tools"}]
+
+
+@check("卖家精灵附加 notice 时竞品仍进入六道门，保留来源证据")
+def _peer_notice():
+    import asyncio, json
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from app.core import facts
+    from app.core.mcp_client import _unwrap_content
+    from app.service.selection_engine import SelectionEngine
+    payload = {"data": {"items": [
+        {"asin": f"B00000000{i}", "units": i * 20, "ratings": 40, "price": 18.99} for i in range(1, 7)
+    ]}}
+    data = _unwrap_content({"content": [{"type": "text", "text": json.dumps(payload)},
+                                        {"type": "text", "text": '{"notice":"version"}'}]})
+    assert data["notice"] == "version"
+    run = SimpleNamespace(sources={"target_market": "UK"}, ledger=Mock())
+    run.ledger.add_result.return_value = "EV-03"
+    result = SimpleNamespace(ok=True, data=data, connector="sellersprite", tool="competitor_lookup", elapsed_ms=1)
+    asyncio.run(SelectionEngine._fetch_step(Mock(), run, "peers", "market.product_search", "竞品", {},
+                                           prefetched=result))
+    built = facts.build(run.sources)
+    assert facts.peer_params(run.sources)["peer_count"] == built["facts"]["peer_sample_n"] == 6
+    assert built["evidence_refs"]["peer_sample_n"] == "EV-03"
+    assert not built["facts"].get("avg_price_usd")
+
+
+@check("v4 第一期收尾：雷达每站 20+ 平台且节点去重，6 国日历每国 14 个档期")
+def _v4_phase1_gap_close():
+    from app.core.radar_catalog import SUPPORTED_SITES, get_site_catalog
+    from app.service import calendar_service
+    for s in SUPPORTED_SITES:
+        cat = get_site_catalog(s)
+        plats = cat["platforms"]
+        ids = [p["id"] for p in plats]
+        assert len(plats) >= 20, (s, len(plats))
+        assert len(ids) == len(set(ids)), f"{s} 平台 ID 重复"
+        defaults = [p for p in plats if p.get("default_checked")]
+        assert 4 <= len(defaults) <= 6, (s, len(defaults))
+        cal = calendar_service.load_calendar(s)
+        ev = cal["events"]
+        assert len(ev) >= 14, (s, len(ev))
+        assert len({e["id"] for e in ev}) == len(ev), f"{s} 日历 ID 重复"
+        assert {e["month"] for e in ev} == set(range(1, 13)), s
+
+
+@check("v4 第二期成本引擎：非美站扣 VAT/GST、精细毛利、保本 CPC 与压力测试")
+def _v4_cost_engine():
+    from app.core import cost_engine
+    z = cost_engine.calculate({"site": "US", "sale_price_local": 30, "purchase_cost_cny": 40,
+                               "freight_local": 3, "fba_fee_local": 5, "tacos_pct": 10, "cvr_pct": 10})
+    assert z["ok"] and z["summary"]["net_sale_local"] == 30
+    # 30 - 佣金4.5 - FBA5 - 采购5.59 - 头程3 - 退货1.5 = 10.41；保本 CPC = 10.41 × 10%
+    assert abs(z["summary"]["pre_ad_profit_local"] - 10.41) < 0.02, z["summary"]
+    assert abs(z["summary"]["breakeven_cpc_local"] - 1.04) < 0.02, z["summary"]
+    assert abs(z["summary"]["breakeven_acos_pct"] - 34.7) < 0.3, z["summary"]
+    assert len(z["stress_tests"]) == 6 and z["stress_tests"][0]["key"] == "base"
+
+    uk = cost_engine.calculate({"site": "UK", "sale_price_local": 24, "purchase_cost_cny": 40,
+                                "freight_local": 2, "fba_fee_local": 3.6})
+    assert uk["ok"] and uk["currency"] == "GBP"
+    assert abs(uk["summary"]["net_sale_local"] - 20.0) < 0.01, uk["summary"]
+    vat_line = next(x for x in uk["line_items"] if x["key"] == "vat")
+    assert abs(abs(vat_line["amount_local"]) - 4.0) < 0.01, vat_line
+    assert any("VAT" in a or "GST" in a or "税率" in a for a in uk["assumptions"])
+    jp = cost_engine.calculate({"site": "JP", "sale_price_local": 3000, "purchase_cost_cny": 40,
+                                "freight_local": 100, "fba_fee_local": 600})
+    assert jp["currency"] == "JPY" and abs(jp["summary"]["net_sale_local"] - 2727.27) < 0.1, jp["summary"]
+
+    cpc = cost_engine.calculate({"site": "US", "sale_price_local": 30, "purchase_cost_cny": 40,
+                                 "freight_local": 3, "fba_fee_local": 5, "cpc_local": 0.5, "cvr_pct": 10})
+    ad_line = next(x for x in cpc["line_items"] if x["key"] == "ad_cost")
+    assert abs(abs(ad_line["amount_local"]) - 5.0) < 0.01, ad_line
+    assert any(s["key"] == "cpc_up" for s in cpc["stress_tests"])
+
+    from fastapi.testclient import TestClient
+    from main import app
+    client = TestClient(app)
+    r = client.post("/api/v1/tools/profit-calc", json={"site": "DE", "sale_price_local": 25, "purchase_cost_cny": 35})
+    assert r.status_code == 200 and r.json()["site"] == "DE" and r.json()["currency"] == "EUR"
+    assert client.get("/api/v1/tools/fee-tables").json()["sites"][0]["site"] == "US"
+    assert client.post("/api/v1/tools/profit-calc", json={"site": "US"}).json()["ok"] is False
+
+
+@check("v4 第二期合规双清单：命中认证/出口/清关专项、商标陷阱与多国官方检索入口")
+def _v4_compliance():
+    from app.core import compliance_checklist as cc
+    us = cc.evaluate("US", "儿童电动玩具带锂电池", keyword="kids electric toy")
+    assert us["ok"] and us["market"] == "US"
+    ids = {x["id"] for x in us["listing_items"]}
+    assert {"US-FCC", "US-CPC"} <= ids, ids
+    assert any(x["id"] == "US-FCC" for x in us["listing_items"]) and any(x["id"] == "US-CPC" for x in us["listing_items"])
+    assert any(x["id"] == "CN-EXPORT-BATTERY" for x in us["customs_export_items"])
+    assert any(x["id"] == "US-IMPORT-BASE" for x in us["customs_import_baseline"])
+    assert any("商标" in x["name"] for x in us["links"]["trademark"])
+    assert us["documents"]["export"] and us["documents"]["import"] and us["documents"]["listing"]
+
+    de = cc.evaluate("DE", "木质厨房水杯", keyword="wooden kitchen cup")
+    de_ids = {x["id"] for x in de["listing_items"]}
+    assert "DE-LFGB" in de_ids and any(x["id"] == "CN-EXPORT-WOOD" for x in de["customs_export_items"])
+    assert any("euipo" in x["url"] for x in de["links"]["trademark"])
+
+    trap = cc.evaluate("UK", "velcro strap for cable", keyword="velcro strap")
+    assert trap["trademark_traps"] and trap["trademark_traps"][0]["term"].lower() == "velcro"
+    md = "\n".join(cc.to_markdown(de))
+    assert "上架前审核" in md and "中国海关出口报关" in md and "目的国清关" in md
+
+    from fastapi.testclient import TestClient
+    from main import app
+    client = TestClient(app)
+    r = client.post("/api/v1/tools/compliance-checklist", json={
+        "market": "JP", "text": "蓝牙耳机 充电", "keyword": "wireless earbuds"})
+    assert r.status_code == 200 and r.json()["market"] == "JP"
+    jp_ids = {x["id"] for x in r.json()["listing_items"]}
+    assert "JP-RADIO" in jp_ids and "JP-PSE" in jp_ids
+
+
+@check("v4 第二期工厂七维与 Shopee 比价：评分字段完整、缺失标注待确认、跨站解析与能力路由")
+def _v4_factory_shopee():
+    from app.core import factory_score as fs
+    from app.core import shopee_compare as sc
+    payload = {"offers": [
+        {"offer_id": "1234567890", "title": "不锈钢 保温杯 定制 logo 跨境 亚马逊 FBA",
+         "price_hint": "¥12.5", "card_text": "实力商家 源头工厂 支持定制 打样 48小时发货 跨境出口 ISO9001", "moq": 50},
+        {"offer_id": "1234567891", "title": "普通塑料杯", "price_hint": "¥25", "card_text": "", "moq": 1000},
+    ]}
+    res = fs.score_shortlist(payload, query="保温杯", limit=5, target_batch=300)
+    assert res["ok"] and res["count"] == 2 and len(res["shortlist"]) == 2
+    top, second = res["shortlist"]
+    assert top["overall"] > second["overall"] and top["rank"] == 1, res["shortlist"]
+    assert len(top["dimensions"]) == 7 and {d["key"] for d in top["dimensions"]} == {
+        "price", "moq", "custom", "sample", "delivery", "crossborder", "quality"}
+    assert second["needs_confirmation"] >= 3
+    tips = fs.improvement_suggestions(["容易漏水", "底部打滑"], offers=fs.extract_offers(payload))
+    assert any("密封" in x or "防漏" in x for x in tips) and any("防滑" in x for x in tips)
+
+    shop = {"data": {"items": [
+        {"title": "Stainless Steel Tumbler", "price": "RM 39.90", "sales": 120, "shop_name": "MY Shop",
+         "url": "https://shopee.com.my/p/1"},
+        {"title": "Insulated Cup", "price": "RM 25.00", "sales": 80, "shop_name": "Other"},
+    ]}}
+    cmp = sc.compare(shop, keyword="tumbler", shopee_site="MY", target_price_usd=25)
+    assert cmp["ok"] and cmp["count"] == 2 and cmp["median_price_usd"] > 0
+    assert cmp["items"][0]["currency"] == "MYR" and cmp["price_gap_pct"] is not None
+    assert "Shopee 同款比价" in "\n".join(sc.to_markdown(cmp))
+
+    from app.core import connectors as conn
+    sorftime = conn._BY_ID["sorftime"]
+    args = conn._adapt_args(sorftime, "supply.shopee_search", {"keyword": "lamp", "site": "MY"})
+    assert args == {"name": "lamp", "site": "MY"}, args
+    assert "supply.shopee_search" in conn.CAPABILITY_ROUTES and conn.CAPABILITY_ROUTES["supply.shopee_search"] == ["sorftime"]
+
+    from unittest.mock import patch
+    from fastapi.testclient import TestClient
+    from main import app
+    from app.core.connectors import CapabilityResult
+    client = TestClient(app)
+    def fake_call(cap, args, **kwargs):
+        if cap == "supply.1688_search":
+            return CapabilityResult(cap, True, connector="1688_scraper", tool="search_offers", data=payload)
+        if cap == "supply.shopee_search":
+            return CapabilityResult(cap, True, connector="sorftime", tool="shopee_product_search_from_name", data=shop)
+        return CapabilityResult(cap, False, error="offline")
+    with patch.object(conn.connector_registry, "call", side_effect=fake_call), \
+         patch.object(conn.connector_registry, "available_capabilities",
+                      return_value={"supply.shopee_search": ["sorftime"], "supply.1688_offer": []}):
+        r = client.post("/api/v1/supply/factory-score", json={"keyword": "保温杯", "enrich_top": False})
+        assert r.status_code == 200 and r.json()["ok"] and len(r.json()["shortlist"]) == 2, r.text
+        r2 = client.post("/api/v1/supply/shopee-compare", json={"keyword": "tumbler", "shopee_site": "MY"})
+        assert r2.status_code == 200 and r2.json()["ok"] and r2.json()["count"] == 2, r2.text
+
+
+@check("v4 第二期报告整合：结论先行 1-2-3-4-5、精细成本、工厂评分与合规双清单（Shopee 不进入报告）")
+def _v4_report_sections():
+    from types import SimpleNamespace
+    from app.core import cost_engine, factory_score as fs, compliance_checklist as cc, shopee_compare as sc
+    from app.service.selection_engine import SelectionEngine
+    supply_payload = {"offers": [
+        {"offer_id": "1234567890", "title": "不锈钢保温杯 定制 跨境", "price_hint": "¥12", "card_text": "支持定制 48小时发货 实力商家", "moq": 50},
+        {"offer_id": "1234567891", "title": "塑料杯", "price_hint": "¥18", "card_text": "", "moq": 500},
+    ]}
+    cost_model = cost_engine.calculate({"site": "UK", "sale_price_local": 24, "purchase_cost_cny": 40,
+                                        "freight_local": 2, "fba_fee_local": 3.6})
+    sm = cost_model["summary"]
+    fact_score = fs.score_shortlist(supply_payload, query="保温杯")
+    comp = cc.evaluate("UK", "儿童保温杯 带锂电池", keyword="kids bottle")
+    shop = sc.compare({"items": [{"title": "Tumbler", "price": "RM 39.9"}]}, keyword="tumbler", shopee_site="MY")
+    facts = {
+        "keyword": "kids water bottle", "keyword_zh": "儿童保温杯",
+        "search_volume_weekly": 1200, "search_volume_trend_pct": 8.5, "top3_click_share": 0.42,
+        "avg_price_usd": 24.0, "visible_asin_count": 180, "median_reviews": 260,
+        "young_listing_share": 0.18, "review_band_difficulty_pct": 35, "unsaturation_ratio": 0.22,
+        "gross_margin_pct": sm["pre_ad_margin_pct"], "net_margin_after_ad_pct": sm["net_margin_after_ad_pct"],
+        "breakeven_acos_pct": sm["breakeven_acos_pct"], "breakeven_cpc_local": sm["breakeven_cpc_local"],
+        "target_cpc_local": sm["target_cpc_local"], "currency": "GBP", "sale_price_local": 24,
+        "vat_rate_pct": 20.0, "economics_estimated": cost_model["estimated_items"],
+        "supply_offers": 2, "supply_price_cny_median": 15, "supply_moq_min": 50,
+        "supply_samples": ["不锈钢保温杯 定制", "塑料杯"], "cost_model": cost_model,
+        "factory_score": fact_score, "compliance_checklist": comp, "ip_findings_count": 0,
+        "evidence_refs": {}, "top_competitors_sample": [],
+        "voc_lead": {"ok": True, "mentions": 20, "subreddits": ["BuyItForLife"], "pain_rate": 0.2},
+        "voc_lead_detail": {"annotation": {"pain_points": [{"name": "容易漏水", "pct": 40, "detail": ""}]}},
+        "voc_samples": ["leaks after a week"], "voc_samples_zh": ["一周后就漏"],
+    }
+    class Ledger:
+        items = []
+        def summary_line(self): return "证据 3 条"
+    run = SimpleNamespace(
+        task=SimpleNamespace(task_id="SEL-TEST", title="儿童保温杯", target_market="UK", method_pack_id=None, llm_provider=None, llm_model=None),
+        pack={"name": "测试方法论"}, notes=[], run_dir=Path("/tmp/nonexistent"),
+        sources={"supply": {"payload": supply_payload}, "shopee": {"result": shop}, "target_market": "UK"},
+        ledger=Ledger(), params={}, steps=[],
+    )
+    verdict = {
+        "verdict": "有条件做", "points": 66, "reason": "利润达标但需补齐合规核验",
+        "data_coverage": 0.8, "confidence_level": "中", "confidence": 0.6, "hard_blockers": [],
+        "axes": {"market_capacity": {"score": 4, "basis": "x"}}, "gate": {},
+    }
+    md = SelectionEngine()._report(run, facts, [], verdict, [], ["assumption"], [{"label": "需求", "error": "未获取"}], "narrative", "ok")
+    for needle in ("## 结论先行", "1. **市场需求**", "2. **竞争与进入窗口**", "3. **利润与保本 CPC**",
+                   "4. **供应链与微改良**", "5. **合规与报关**", "## 精细成本与保本 CPC 压测",
+                   "## 推新与广告策略骨架", "冷启动期", "## 工厂配合度七维评分", "## 合规与报关双清单", "VAT"):
+        assert needle in md, needle
+    assert "## Shopee 同款比价" not in md
+    assert "20.0%" in md or "20%" in md
+
+
+@check("v4 第三期推新骨架：按保本 CPC 生成三阶段策略、护栏、止损线与投喂打法引用")
+def _v4_launch_strategy():
+    from app.core import cost_engine, launch_strategy as ls
+    cm = cost_engine.calculate({"site": "US", "sale_price_local": 30, "purchase_cost_cny": 40,
+                                "freight_local": 3, "fba_fee_local": 5, "tacos_pct": 10, "cvr_pct": 10})
+    facts = {"cost_model": cm, **cm["summary"], "breakeven_cpc_local": cm["summary"]["breakeven_cpc_local"],
+             "target_cpc_local": cm["summary"]["target_cpc_local"],
+             "breakeven_acos_pct": cm["summary"]["breakeven_acos_pct"],
+             "net_margin_after_ad_pct": cm["summary"]["net_margin_after_ad_pct"],
+             "gross_margin_pct": cm["summary"]["pre_ad_margin_pct"],
+             "median_reviews": 420, "young_listing_share": 0.2, "review_band_difficulty_pct": 65,
+             "natural_share": 0.25, "currency": "USD", "sale_price_local": 30}
+    st = ls.build_strategy(facts, {"verdict": "有条件做", "reason": "测试"}, cm,
+                           playbooks=[{"title": "投喂打法A", "source": "测试", "notes": ["CPC 先按目标 CPC 的 80% 出价", "7 天无单先换主图"]}])
+    assert st["ok"] and len(st["stages"]) == 3
+    g = st["guardrails"]
+    assert g["breakeven_cpc_local"] > 0 and g["bid_ceiling_local"] <= round(g["breakeven_cpc_local"] * 0.8, 2)
+    assert abs(g["acos_target_pct"] - round(g["breakeven_acos_pct"] * 0.6, 1)) < 0.01
+    assert st["playbooks_used"] and st["playbooks_used"][0]["title"] == "投喂打法A"
+    assert any("评论" in x for x in st["listing_actions"])
+    md = "\n".join(ls.to_markdown(st))
+    for needle in ("## 推新与广告策略骨架", "冷启动期", "放量期", "稳定期", "保本 CPC", "投喂打法A", "止损线"):
+        assert needle in md, needle
+    empty = ls.build_strategy({}, {})
+    assert empty["warnings"] and empty["guardrails"]["bid_ceiling_local"] is None
+    assert "推新与广告策略骨架" in "\n".join(ls.to_markdown(empty))
+
+
+@check("v4 第三期自进化中心：投喂→蒸馏知识卡、方法论包草稿/安装、推新打法沉淀与删除清理")
+def _v4_evolution_center():
+    import asyncio
+    from unittest.mock import AsyncMock, Mock, patch
+    from app.service import evolution_service as evo_mod
+    from app.service.evolution_service import EvolutionService
+    from app.service.knowledge_service import knowledge_service
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        old_dir = knowledge_service.user_cards_dir
+        knowledge_service.user_cards_dir = root / "cards"
+        old_cards = dict(knowledge_service._cards_cache)
+        try:
+            svc = EvolutionService()
+            with patch.object(evo_mod, "FEEDS_PATH", root / "feeds.json"), \
+                 patch.object(evo_mod, "PLAYBOOKS_PATH", root / "ad_playbooks.json"):
+                # 1) 选品方法论：落知识卡 + 模拟模型编译并安装方法包
+                feed = svc.add_feed("selection_method", "测试投喂选品法", "某博主",
+                                    "- 评论超过 500 条视为红海，优先找 100 条以下的品\n- 毛利率低于 35% 不做\n- 优先轻小件、非玻璃")
+                fake_draft = {"id": "evo-test-pack", "name": "测试投喂选品法", "description": "测试",
+                              "weights": {"competition": 0.4, "margin_barrier": 0.3},
+                              "thresholds": {}, "rules": {"disabled": []}, "defaults": {},
+                              "lens": "先看评论区间，再看毛利。", "notes": ""}
+                with patch.object(evo_mod.llm_gateway, "complete",
+                                  AsyncMock(side_effect=RuntimeError("offline"))), \
+                     patch.object(evo_mod.mps, "generate_from_text",
+                                  AsyncMock(return_value={"draft": fake_draft, "yaml": "id: evo-test-pack", "warnings": []})), \
+                     patch.object(evo_mod.mps, "install_draft",
+                                  Mock(return_value={"id": "evo-test-pack", "name": "测试投喂选品法"})) as inst:
+                    done = asyncio.run(svc.distill_feed(feed["id"], install_pack=True))
+                assert done["status"] in ("done", "partial")
+                assert done["artifacts"]["cards"] and done["artifacts"]["method_pack_id"] == "evo-test-pack"
+                assert inst.call_count == 1
+                cid = done["artifacts"]["cards"][0]
+                card = knowledge_service.get_card_detail(cid)
+                assert card and card.authority == "C" and "评论超过 500" in (card.conclusion + card.mechanism)
+                assert (root / "cards" / f"{cid}.md").is_file()
+                assert any("模型" in w or "模型不可用" in w for w in done["warnings"])
+
+                # 2) 推新广告打法：模型蒸馏出 ad_notes，沉淀到 ad_playbooks.json
+                feed2 = svc.add_feed("ads_launch", "测试推新 CPC 打法", "某广告课",
+                                     "打新先开长尾精准词，CPC 从目标 CPC 的 80% 开始，7 天无单先换主图，再考虑降价或换词。")
+                llm_json = ('{"card_title":"冷启动 CPC 控价法","conclusion":"先用长尾精准词控 CPC。",'
+                            '"mechanism":"新品无转化时应先验证词与主图。","operation":"7 天无单先换主图。",'
+                            '"tags":["CPC"],"ad_notes":["CPC 先按目标 CPC 的 80% 出价","7 天无单先换主图"]}')
+                with patch.object(evo_mod.llm_gateway, "complete", AsyncMock(return_value=llm_json)):
+                    done2 = asyncio.run(svc.distill_feed(feed2["id"], install_pack=False))
+                assert done2["status"] == "done" and done2["artifacts"].get("playbook_id")
+                pbs = svc.list_playbooks()
+                assert len(pbs) == 1 and pbs[0]["notes"] == ["CPC 先按目标 CPC 的 80% 出价", "7 天无单先换主图"]
+                assert svc.stats()["cards"] == 2 and svc.stats()["playbooks"] == 1
+
+                # 3) 删除投喂：同时清理生成的知识卡与打法
+                cid2 = done2["artifacts"]["cards"][0]
+                assert svc.delete_feed(feed2["id"]) is True
+                assert knowledge_service.get_card_detail(cid2) is None
+                assert svc.list_playbooks() == []
+                # 清理第一张卡并恢复缓存
+                assert knowledge_service.delete_user_card(cid) is True
+        finally:
+            knowledge_service.user_cards_dir = old_dir
+            knowledge_service._cards_cache = old_cards
+
+
+@check("v4 第三期采集插件插拔台：校验 https/公网、增改停启删、试跑与雷达目录联动")
+def _v4_radar_skill_console():
+    import asyncio
+    from unittest.mock import AsyncMock, patch
+    from fastapi.testclient import TestClient
+    from main import app
+    from app.core import radar_collectors as rc
+    from app.service import radar_skill_service as ss
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        with patch.object(rc, "USER_SKILLS_DIR", root / "user_skills"), \
+             patch.object(rc, "SKILL_STATE_PATH", root / "state.json"):
+            # 危险地址/非 https 一律拒绝
+            for bad in ("http://example.com/feed.xml", "https://127.0.0.1/x", "https://localhost/x",
+                        "https://192.168.1.10/x", "https://foo.local/x", "file:///etc/passwd"):
+                try:
+                    ss.save_skill({"id": "bad-skill", "name": "bad", "url": bad})
+                    raise AssertionError(f"未拦截危险地址: {bad}")
+                except ValueError:
+                    pass
+
+            created = ss.save_skill({"id": "test-feed", "name": "测试采集源", "description": "测试",
+                                     "mode": "rss", "url": "https://example.com/feed.xml", "sites": ["US", "JP"]})
+            assert created["source"] == "user" and created["enabled"] is True and created["editable"] is True
+            assert (root / "user_skills" / "test-feed.yaml").is_file()
+            assert any(x["id"] == "test-feed" for x in rc.load_radar_skills())
+            assert any(x["id"] == "test-feed" for x in rc.load_radar_skills(include_disabled=True))
+
+            off = ss.toggle_skill("test-feed", False)
+            assert off["enabled"] is False and not any(x["id"] == "test-feed" for x in rc.load_radar_skills())
+            assert any(x["id"] == "test-feed" for x in rc.load_radar_skills(include_disabled=True))
+            assert ss.toggle_skill("test-feed", True)["enabled"] is True
+
+            try:
+                ss.save_skill({"id": "test-feed", "name": "重复", "url": "https://example.com/new.xml"})
+                raise AssertionError("同名应拒绝覆盖")
+            except ValueError:
+                pass
+            updated = ss.save_skill({"id": "test-feed", "name": "测试采集源2", "url": "https://example.com/new.xml"}, overwrite=True)
+            assert updated["name"] == "测试采集源2" and "new.xml" in updated["url"]
+
+            # 内置插件不可覆盖/删除，但可停用
+            builtin = ss.list_skills()[0]
+            assert builtin["source"] == "builtin"
+            try:
+                ss.delete_skill(builtin["id"])
+                raise AssertionError("内置插件不应可删除")
+            except ValueError:
+                pass
+            assert ss.toggle_skill(builtin["id"], False)["enabled"] is False
+            assert ss.toggle_skill(builtin["id"], True)["enabled"] is True
+
+            # 试跑：用 mock 替代真实网络
+            with patch.object(rc, "execute_yaml_skill", AsyncMock(return_value=[{
+                "title_zh": "硅胶防溅垫", "keyword_market": "silicone splash guard",
+                "keyword_zh": "硅胶防溅垫", "source_url": "https://example.com/1"}])):
+                res = asyncio.run(ss.test_skill("test-feed", "US"))
+            assert res["ok"] and res["count"] == 1 and res["items"][0]["keyword_market"] == "silicone splash guard"
+
+            # HTTP 接口链路
+            client = TestClient(app)
+            r_list = client.get("/api/v1/radar/skills")
+            assert r_list.status_code == 200 and any(x["id"] == "test-feed" for x in r_list.json()["skills"])
+            r_bad = client.post("/api/v1/radar/skills", json={"id": "bad2", "name": "bad", "url": "http://x.com/rss"})
+            assert r_bad.status_code == 400
+            r_del = client.delete("/api/v1/radar/skills/test-feed")
+            assert r_del.status_code == 200 and not any(x["id"] == "test-feed" for x in ss.list_skills())
+            assert client.get("/api/v1/evolution/feeds").status_code == 200
+
+
 def main() -> int:
     failed = 0
     for name, fn in CHECKS:

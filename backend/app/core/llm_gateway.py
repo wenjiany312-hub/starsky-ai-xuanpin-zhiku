@@ -6,7 +6,9 @@
 - 支持 tools / tool_calls（OpenAI function calling 格式），供 Agent 调用 MCP 数据工具。
 - MagPie 模型列表实时读取 /v1/models，界面显示人类可读名（如“永不卡住”）。
 """
+import json
 import time
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import httpx
@@ -24,6 +26,12 @@ _PROVIDER_DEFAULTS: Dict[str, Dict[str, Any]] = {
         "base_url": settings.MAGPIE_BASE_URL,
         "needs_key": False,
         "models": ["group/never-stuck", "group/group", "claude/claude-opus-5-5", "claude/claude-sonnet-5-5"],
+    },
+    "cockpit": {
+        "name": "Cockpit Tools 本地网关",
+        "base_url": "",
+        "needs_key": True,
+        "models": [],
     },
     "deepseek": {
         "name": "DeepSeek",
@@ -55,6 +63,19 @@ _PROVIDER_DEFAULTS: Dict[str, Dict[str, Any]] = {
 }
 
 
+def _cockpit_local() -> Dict[str, str]:
+    """只使用已启用的本机 Codex API 服务，不复制凭据，不允许改写目标主机。"""
+    try:
+        data = json.loads((Path.home() / ".cockpit_tools/codex_local_access.json").read_bytes())
+        port, key = data.get("port"), data.get("apiKey")
+        if (data.get("enabled") is True and type(port) is int and 0 < port < 65536
+                and isinstance(key, str) and key.strip()):
+            return {"base_url": f"http://127.0.0.1:{port}/v1", "api_key": key.strip()}
+    except (OSError, ValueError, AttributeError):
+        pass
+    return {}
+
+
 class LLMError(RuntimeError):
     pass
 
@@ -73,6 +94,8 @@ class LLMGateway:
         if provider_id not in _PROVIDER_DEFAULTS:
             raise LLMError(f"未知的模型服务商: {provider_id}")
         cfg = dict(_PROVIDER_DEFAULTS[provider_id])
+        if provider_id == "cockpit":
+            return {**cfg, **_cockpit_local()}
         saved = settings_store.get("llm", "providers", provider_id, default={}) or {}
         for key in ("api_key", "base_url"):
             if saved.get(key):
@@ -85,6 +108,8 @@ class LLMGateway:
 
     def update_provider(self, provider_id: str, api_key: Optional[str] = None,
                         base_url: Optional[str] = None) -> None:
+        if provider_id == "cockpit":
+            raise LLMError("请在 Cockpit Tools 中管理本机 API 服务")
         if provider_id not in _PROVIDER_DEFAULTS:
             raise LLMError(f"未知的模型服务商: {provider_id}")
         saved = settings_store.get("llm", "providers", provider_id, default={}) or {}
@@ -127,14 +152,16 @@ class LLMGateway:
             return cached["models"]
         cfg = self.provider_config(provider_id)
         models: List[Dict[str, Any]] = []
-        if provider_id in ("magpie", "ollama", "openai", "deepseek", "glm") and self.is_configured(provider_id):
+        if not cfg.get("needs_key") or cfg.get("api_key"):
             try:
-                async with httpx.AsyncClient(timeout=5.0) as client:
+                async with httpx.AsyncClient(timeout=5.0, trust_env=provider_id != "cockpit") as client:
                     resp = await client.get(f"{cfg['base_url'].rstrip('/')}/models", headers=self._headers(cfg))
                     resp.raise_for_status()
                     for m in resp.json().get("data") or []:
                         mid = m.get("id")
                         if not mid:
+                            continue
+                        if provider_id == "cockpit" and (mid.startswith("gpt-image-") or mid in {"codex-auto-review", "gpt-reserve"}):
                             continue
                         inputs = (m.get("modalities") or {}).get("input") or []
                         models.append({
@@ -206,12 +233,14 @@ class LLMGateway:
         # 这种情况在网关这一层抬高预算重试一次，所有调用方（翻译/研判/方法论提炼）一起受益。
         for attempt in range(2):
             try:
-                async with httpx.AsyncClient(timeout=timeout) as client:
+                async with httpx.AsyncClient(timeout=timeout, trust_env=provider_id != "cockpit") as client:
                     resp = await client.post(url, headers=self._headers(cfg), json=payload)
             except httpx.TimeoutException as exc:
                 raise LLMUnavailable(f"模型响应超时（{cfg['name']}，{timeout:.0f} 秒内没有返回）") from exc
             except httpx.HTTPError as exc:
                 raise LLMUnavailable(f"模型服务不可达（{cfg['name']}）：{type(exc).__name__} {exc}") from exc
+            if provider_id == "cockpit" and resp.status_code != 200:
+                raise LLMUnavailable(f"Cockpit Tools HTTP {resp.status_code}，请检查本机 API 服务及可用模型")
             if resp.status_code in (401, 403) or resp.status_code >= 500:
                 raise LLMUnavailable(f"模型调用失败 HTTP {resp.status_code}：{resp.text[:300]}")
             if resp.status_code != 200:
@@ -268,6 +297,11 @@ class LLMGateway:
         try:
             cfg = self.provider_config(provider_id)
             target = model or (cfg.get("models") or [""])[0]
+            if provider_id == "cockpit" and not model:
+                models = await self.list_models(provider_id, refresh=True)
+                if not models:
+                    raise LLMUnavailable("Cockpit Tools 没有返回可用的对话模型")
+                target = next((m["id"] for m in models if m["id"] == "gpt-6-luna"), models[0]["id"])
             res = await self.chat([{"role": "user", "content": "只回复：OK"}], provider_id=provider_id,
                                   model=target, max_tokens=16, timeout=30.0)
             return {"status": "success", "provider": provider_id, "model": res["model"],
@@ -280,6 +314,8 @@ class LLMGateway:
         out = []
         for pid in _PROVIDER_DEFAULTS:
             cfg = self.provider_config(pid)
+            if pid == "cockpit" and not cfg.get("api_key"):
+                continue
             key = cfg.get("api_key") or ""
             out.append({
                 "id": pid,
@@ -287,7 +323,8 @@ class LLMGateway:
                 "base_url": cfg["base_url"],
                 "needs_key": bool(cfg.get("needs_key")),
                 "is_configured": self.is_configured(pid),
-                "key_hint": (key[:3] + "…" + key[-4:]) if len(key) > 10 else ("已设置" if key else ""),
+                "key_hint": "由本机网关管理" if pid == "cockpit" else (
+                    (key[:3] + "…" + key[-4:]) if len(key) > 10 else ("已设置" if key else "")),
             })
         return out
 

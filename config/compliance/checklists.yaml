@@ -1,0 +1,1329 @@
+version: 4.0.0
+disclaimer: 以上架前初筛提示为目的，不构成法律、海关或认证机构意见；正式发货/上架前请向检测机构、报关行或目标站客服复核。
+attributes:
+  battery_lithium:
+  - 锂电池
+  - 锂电
+  - rechargeable
+  - power bank
+  - 充电宝
+  - 移动电源
+  - lithium
+  - 18650
+  - 21700
+  battery_button:
+  - 纽扣电池
+  - 硬币电池
+  - button battery
+  - coin battery
+  - cr2032
+  - lr44
+  electric:
+  - 电子
+  - 电动
+  - 充电
+  - usb
+  - electric
+  - electronic
+  - led
+  - 小家电
+  - 插电
+  - motor
+  - 电机
+  wireless:
+  - 蓝牙
+  - wifi
+  - wireless
+  - bluetooth
+  - 无线
+  - 遥控
+  - remote control
+  - 2.4g
+  heating:
+  - 加热
+  - 发热
+  - 电热
+  - heater
+  - heated
+  - heating
+  - electric blanket
+  - 取暖
+  children_12_under:
+  - 儿童
+  - 宝宝
+  - 小孩
+  - 婴儿
+  - 学生
+  - kids
+  - kid
+  - child
+  - children
+  - toddler
+  - toy
+  - toys
+  - 玩具
+  - 积木
+  infant:
+  - 婴儿
+  - 新生儿
+  - 奶嘴
+  - baby
+  - infant
+  - crib
+  - stroller
+  - pacifier
+  - teether
+  - 牙胶
+  - 母婴
+  food_contact:
+  - 食品级
+  - 水杯
+  - 杯子
+  - 饭盒
+  - 餐具
+  - 厨房
+  - 砧板
+  - 保鲜盒
+  - food grade
+  - food contact
+  - cup
+  - bottle
+  - lunch box
+  - cutting board
+  - straw
+  - 硅胶厨具
+  - 咖啡杯
+  cosmetic_skin:
+  - 化妆品
+  - 面霜
+  - 精华
+  - 乳液
+  - 洗脸
+  - 护肤
+  - 化妆刷
+  - cosmetic
+  - skincare
+  - lotion
+  - cream
+  - serum
+  - shampoo
+  - lip balm
+  - makeup brush
+  medical_claim:
+  - 医疗
+  - 治疗
+  - 止痛
+  - 理疗
+  - 康复
+  - medical
+  - therapy
+  - relieve pain
+  - cure
+  - posture corrector
+  - 血压
+  - 按摩仪
+  antimicrobial_claim:
+  - 抗菌
+  - 杀菌
+  - 除螨
+  - 驱蚊
+  - 防霉
+  - antibacterial
+  - antimicrobial
+  - kills germs
+  - disinfect
+  - anti-mite
+  - 消毒
+  magnet_small:
+  - 磁力珠
+  - 钕磁
+  - 磁铁
+  - magnetic balls
+  - neodymium
+  - magnet
+  - 强磁
+  laser:
+  - 激光
+  - laser
+  - 镭射
+  blade_sharp:
+  - 刀
+  - 锋利
+  - 剪刀
+  - 刀片
+  - knife
+  - blade
+  - razor
+  - scissors
+  - 剃刀
+  weapon_related:
+  - 仿真枪
+  - 弓弩
+  - 弹弓
+  - 管制刀具
+  - airsoft
+  - crossbow
+  - replica gun
+  - 战术
+  liquid_powder_paste:
+  - 液体
+  - 粉末
+  - 膏体
+  - 凝胶
+  - 精油
+  - 喷雾
+  - liquid
+  - powder
+  - gel
+  - spray
+  - oil
+  - paste
+  - 香水
+  textile_apparel:
+  - 衬衫
+  - 衣服
+  - 服装
+  - 面料
+  - 毛毯
+  - 毛巾
+  - 睡衣
+  - 袜子
+  - 帽子
+  - shirt
+  - apparel
+  - fabric
+  - blanket
+  - towel
+  - pajamas
+  - socks
+  - 纺织品
+  helmet_protective:
+  - 头盔
+  - 护具
+  - helmet
+  - 安全帽
+  - 护膝
+  eyewear:
+  - 太阳镜
+  - 老花镜
+  - 眼镜
+  - sunglasses
+  - reading glasses
+  - eyeglasses
+  - 护目镜
+  auto_safety:
+  - 汽车安全
+  - 大灯
+  - 刹车
+  - 尾灯
+  - 安全座椅
+  - headlight
+  - brake
+  - tail light
+  - car seat
+  - 车灯
+  plant_animal_material:
+  - 木制
+  - 竹制
+  - 实木
+  - 藤编
+  - 羽毛
+  - 原木
+  - 树皮
+  - wood
+  - wooden
+  - bamboo
+  - rattan
+  - feather
+  - bark
+  - 草编
+  - 木质
+  - 竹木
+  licensed_ip_character:
+  - 迪士尼
+  - 漫威
+  - 宝可梦
+  - 三丽鸥
+  - 哈利波特
+  - 星球大战
+  - disney
+  - marvel
+  - pokemon
+  - sanrio
+  - hello kitty
+  - harry potter
+  - star wars
+  - 联名
+  general: []
+shared_export:
+- id: CN-EXPORT-BASE
+  title: 中国出口报关基础单证
+  light: yellow
+  triggers:
+  - general
+  documents:
+  - 出口合同
+  - 商业发票
+  - 装箱单
+  - 报关单
+  - 提运单/空运单
+  - HS 编码与申报要素
+  - 出口退税备案资料（如适用）
+  action: 让货代按 HS 编码确认监管条件、退税率与申报要素；带电/液体/木质等特殊货再叠加下方专项单证。
+- id: CN-EXPORT-BATTERY
+  title: 锂电池/含电池货物运输鉴定与危包
+  light: orange
+  triggers:
+  - battery_lithium
+  - battery_button
+  documents:
+  - UN38.3 检测报告
+  - MSDS/SDS
+  - 危险品包装使用鉴定结果单（危包证）
+  - 危险品运输鉴定书
+  - 电池绝缘与防短路包装证明
+  action: 海运/空运均按危险品或敏感货向货代确认；无 UN38.3 与危包证通常无法正规出运。
+- id: CN-EXPORT-LIQUID
+  title: 液体/粉末/膏体/喷雾运输条件
+  light: orange
+  triggers:
+  - liquid_powder_paste
+  documents:
+  - MSDS/SDS
+  - 非危化学品鉴定报告（按需）
+  - 空运运输鉴定书（按需）
+  - 成分表与安全数据
+  action: 先确认是否属于易燃/腐蚀/压力容器；喷雾罐按气雾剂规则处理。
+- id: CN-EXPORT-WOOD
+  title: 竹木草藤制品检疫与熏蒸
+  light: yellow
+  triggers:
+  - plant_animal_material
+  documents:
+  - 植物检疫证书
+  - 熏蒸/热处理证书（IPPC 标识）
+  - 原产地证（按需）
+  action: 与货代确认目的国检疫要求；美国还需 Lacey Act 申报（木/竹制品）。
+- id: CN-EXPORT-FOOD
+  title: 食品接触材料符合性声明
+  light: yellow
+  triggers:
+  - food_contact
+  documents:
+  - 材质检测报告（如 LFGB/FDA 21 CFR）
+  - 符合性声明
+  - 供应商材质证明
+  action: 按目标站要求准备检测报告，避免在 Listing 使用"食品级"却拿不出报告。
+- id: CN-EXPORT-TEXTILE
+  title: 纺织品成分与标签检测
+  light: yellow
+  triggers:
+  - textile_apparel
+  documents:
+  - 纤维成分检测报告
+  - 洗水标/成分标签
+  - 色牢度与甲醛检测（按需）
+  action: 目的国对成分标签要求不同，按要求制作英文/本地语言标签。
+- id: CN-EXPORT-IP
+  title: 品牌/专利/版权授权链路
+  light: orange
+  triggers:
+  - licensed_ip_character
+  - general
+  documents:
+  - 商标注册证或授权书
+  - 外观/发明专利检索记录
+  - 版权授权（如使用图案/角色）
+  - 品牌备案资料（如适用）
+  action: 上架前完成目标站商标与外观检索；无授权不以品牌/角色名引流。
+markets:
+  US:
+    label: 美国站 (US)
+    trademark_links:
+    - name: USPTO 商标检索
+      url: https://tmsearch.uspto.gov/search/search-information
+    - name: WIPO Global Brand Database
+      url: https://branddb.wipo.int/
+    patent_links:
+    - name: Google Patents
+      url: https://patents.google.com/?q={q}&country=US
+    - name: USPTO Patent Public Search
+      url: https://ppubs.uspto.gov/pubwebapp/
+    image_search:
+      name: Google Lens 以图查外观
+      url: https://lens.google.com/
+    listing_rules:
+    - id: US-FCC
+      title: 电子产品 FCC 认证/合规声明
+      light: orange
+      triggers:
+      - electric
+      - wireless
+      documents:
+      - FCC ID / FCC SDoC 测试报告
+      - 符合性声明
+      - 英文说明书
+      authority: FCC
+      action: 带无线/蓝牙/USB 电子类需确认 FCC ID 或 SDoC，Listing 不要写无依据的认证。
+    - id: US-UL
+      title: 插电/加热/高功率产品 UL/ETL 安全
+      light: orange
+      triggers:
+      - heating
+      documents:
+      - UL/ETL 测试报告
+      - 温控与过热保护说明
+      - 警示标签
+      authority: UL / ETL
+      action: 取暖、电热毯、充电类建议取得 UL/ETL；平台可能要求上传报告。
+    - id: US-CPC
+      title: 儿童产品 CPC / CPSIA（12 岁以下）
+      light: orange
+      triggers:
+      - children_12_under
+      - infant
+      documents:
+      - CPC 儿童产品证书
+      - CPSIA 总铅/邻苯检测
+      - ASTM F963 玩具安全报告
+      - 小零件窒息警告
+      authority: CPSC
+      action: 儿童玩具/婴儿用品必须由 CPSC 认可实验室检测并出具 CPC；无报告不要按玩具销售。
+    - id: US-FOOD-CONTACT
+      title: 食品接触材料 FDA 合规
+      light: orange
+      triggers:
+      - food_contact
+      documents:
+      - FDA 21 CFR 材质检测报告
+      - 食品接触符合性声明
+      - 迁移测试（按需）
+      authority: FDA
+      action: 杯壶饭盒砧板等需确认材质与 FDA 合规，Listing 谨慎使用 food grade 宣称。
+    - id: US-COSMETIC
+      title: 化妆品/个护 MoCRA 合规
+      light: orange
+      triggers:
+      - cosmetic_skin
+      documents:
+      - 成分表
+      - 安全性证明
+      - 不良反应联系人
+      - 标签（成分/净含量/产地/警示）
+      authority: FDA (MoCRA)
+      action: 确认产品是否属于化妆品/药品边界，医疗宣称会触发药品监管。
+    - id: US-EPA
+      title: 抗菌/杀菌/除螨/驱虫宣称 EPA FIFRA
+      light: orange
+      triggers:
+      - antimicrobial_claim
+      documents:
+      - EPA 注册号或豁免依据
+      - 功效依据
+      - 合规标签
+      authority: EPA
+      action: 没有 EPA 注册不要在标题/五点写抗菌、杀菌、消毒、驱虫等功效词。
+    - id: US-BUTTON-BATTERY
+      title: 纽扣/硬币电池 Reese's Law 防护
+      light: orange
+      triggers:
+      - battery_button
+      documents:
+      - 电池仓防儿童开启测试
+      - 警示标签
+      - 包装警示
+      - UL 4200A 报告
+      authority: CPSC
+      action: 含纽扣电池产品需符合 Reese's Law 与 UL 4200A，并加警示标签。
+    - id: US-PROP65
+      title: 加州 Prop 65 警示与材质排查
+      light: yellow
+      triggers:
+      - general
+      documents:
+      - 材质/重金属检测
+      - Prop 65 评估或警示标签
+      authority: California OEHHA
+      action: PVC/人造革/黄铜/涂层等先排查铅镉邻苯，必要时加 Prop 65 警示。
+    - id: US-LACEY
+      title: 木竹制品 Lacey Act 申报
+      light: yellow
+      triggers:
+      - plant_animal_material
+      documents:
+      - 树种/来源信息
+      - Lacey Act 申报记录
+      - 供应商证明
+      authority: APHIS / CBP
+      action: 木竹藤制品发货前与报关行确认 Lacey Act 申报与植物检疫。
+    customs_import:
+    - id: US-IMPORT-BASE
+      title: 美国 CBP 进口清关基础单证
+      light: yellow
+      triggers:
+      - general
+      documents:
+      - 商业发票
+      - 装箱单
+      - 提单/空运单
+      - HTSUS 编码
+      - 报关委托书
+      - 原产地信息
+      - 进口商 EIN/POA
+      action: 与报关行确认 HTSUS、关税与 MPF/HMF；高关税/反倾销品类提前核查。
+    - id: US-IMPORT-FDA
+      title: FDA 入境申报（食品/食品接触/化妆品/器械）
+      light: orange
+      triggers:
+      - food_contact
+      - cosmetic_skin
+      - medical_claim
+      documents:
+      - FDA Prior Notice（食品）
+      - 美国代理人信息
+      - FDA 企业注册号（按需）
+      - 检测报告
+      authority: FDA
+      action: 涉及 FDA 监管品类需确认 Prior Notice、工厂注册与代理人。
+    - id: US-IMPORT-FCC
+      title: FCC 进口与平台合规文件
+      light: orange
+      triggers:
+      - electric
+      - wireless
+      documents:
+      - FCC ID/SDoC 文件
+      - 技术规格书
+      - 符合性声明
+      authority: FCC
+      action: 电子类清关/上架前准备好 FCC 文件备查。
+    - id: US-IMPORT-WOOD
+      title: 竹木制品 APHIS/Lacey 进口要求
+      light: yellow
+      triggers:
+      - plant_animal_material
+      documents:
+      - 植物检疫证书
+      - Lacey Act 申报
+      - 熏蒸/热处理证明
+      authority: APHIS
+      action: 与货代确认是否触发 APHIS 查验与 Lacey Act 申报。
+  UK:
+    label: 英国站 (UK)
+    trademark_links:
+    - name: UKIPO 商标检索
+      url: https://trademarks.ipo.gov.uk/ipo-tmtext
+    - name: WIPO Global Brand Database
+      url: https://branddb.wipo.int/
+    patent_links:
+    - name: Google Patents
+      url: https://patents.google.com/?q={q}
+    - name: UKIPO 专利检索
+      url: https://www.ipo.gov.uk/p-find.htm
+    image_search:
+      name: Google Lens 以图查外观
+      url: https://lens.google.com/
+    listing_rules:
+    - id: UK-UKCA
+      title: 英国 UKCA / CE 合规与英国责任人
+      light: orange
+      triggers:
+      - electric
+      - wireless
+      - children_12_under
+      documents:
+      - UKCA 或 CE 符合性声明
+      - 测试报告
+      - 英国责任人（UK Responsible Person）信息
+      - 英文说明书
+      authority: UK Office for Product Safety and Standards
+      action: 电子/玩具类确认 UKCA 标志与英国责任人；北爱尔兰/欧盟另有 CE 规则。
+    - id: UK-EPR
+      title: 英国包装 EPR 与生产者注册
+      light: yellow
+      triggers:
+      - general
+      documents:
+      - 包装 EPR 注册号（如适用）
+      - 包装重量与材质申报记录
+      authority: Environment Agency / HMRC
+      action: 以公司主体销售需确认包装 EPR 注册；小件直邮卖家按平台代扣规则核对。
+    - id: UK-FOOD-CONTACT
+      title: 食品接触材料合规
+      light: orange
+      triggers:
+      - food_contact
+      documents:
+      - UK/EU 食品接触符合性声明
+      - 迁移测试报告
+      - 材质证明
+      authority: FSA / Trading Standards
+      action: 杯壶饭盒要求符合性声明与英文标识。
+    - id: UK-TOY
+      title: 儿童玩具安全 EN 71 / UKCA
+      light: orange
+      triggers:
+      - children_12_under
+      - infant
+      documents:
+      - EN 71 测试报告
+      - UKCA 声明
+      - 年龄警示与安全说明
+      authority: OPSS
+      action: 玩具类需 EN 71 测试与 UKCA，标注适用年龄。
+    - id: UK-COSMETIC
+      title: 化妆品 UK SCPN 与英国责任人
+      light: orange
+      triggers:
+      - cosmetic_skin
+      documents:
+      - SCPN 通报号
+      - 英国责任人
+      - CPSR 安全评估
+      - 成分标签
+      authority: OPSS
+      action: 化妆品需指定英国责任人并完成 SCPN 通报。
+    - id: UK-BATTERY
+      title: 电池法规与标签
+      light: orange
+      triggers:
+      - battery_lithium
+      - battery_button
+      documents:
+      - 电池安全测试
+      - 电池回收标识/生产者注册（按需）
+      - 运输鉴定
+      authority: OPSS / Environment Agency
+      action: 含电池产品确认电池法规与运输资料。
+    - id: UK-TEXTILE
+      title: 纺织品纤维成分标签
+      light: yellow
+      triggers:
+      - textile_apparel
+      documents:
+      - 纤维成分测试报告
+      - 英文成分洗水标
+      authority: Trading Standards
+      action: 按 UK 法规标注纤维成分与护理说明。
+    customs_import:
+    - id: UK-IMPORT-BASE
+      title: 英国 HMRC 进口清关基础单证
+      light: yellow
+      triggers:
+      - general
+      documents:
+      - 商业发票
+      - 装箱单
+      - 提单/空运单
+      - 商品编码（Commodity Code）
+      - EORI 号
+      - 进口 VAT 登记
+      action: 确认 EORI、进口 VAT 与关税；跨境卖家按平台代扣/递延规则核对。
+    - id: UK-IMPORT-UKCA
+      title: 英国进口合规文件备查
+      light: orange
+      triggers:
+      - electric
+      - wireless
+      - children_12_under
+      - food_contact
+      documents:
+      - UKCA/CE 声明
+      - 测试报告
+      - 英国责任人信息
+      action: 清关与上架前准备产品合规文件。
+  DE:
+    label: 德国/欧洲站 (DE)
+    trademark_links:
+    - name: EUIPO 商标检索
+      url: https://euipo.europa.eu/eSearch/
+    - name: DPMA 德国商标检索
+      url: https://www.dpma.de/english/trade_marks/index.html
+    patent_links:
+    - name: Google Patents
+      url: https://patents.google.com/?q={q}
+    - name: EPO Espacenet
+      url: https://worldwide.espacenet.com/
+    image_search:
+      name: Google Lens 以图查外观
+      url: https://lens.google.com/
+    listing_rules:
+    - id: DE-CE
+      title: 欧盟 CE 标志与欧盟符合性声明
+      light: orange
+      triggers:
+      - electric
+      - wireless
+      - children_12_under
+      documents:
+      - EU Declaration of Conformity
+      - CE 测试报告（EMC/LVD/RED 等）
+      - 德语说明书与安全信息
+      authority: EU Market Surveillance / ZLS
+      action: 电子/无线/玩具类需 CE 与 DoC，德语说明书与警示不可少。
+    - id: DE-GPSR
+      title: 欧盟 GPSR 通用产品安全与欧盟责任人
+      light: orange
+      triggers:
+      - general
+      documents:
+      - 欧盟责任人（EU Responsible Person）名称地址
+      - 产品安全评估
+      - 可追溯批次/制造商信息
+      - 德语警示
+      authority: EU / German market surveillance
+      action: 所有非食品消费品均需可追溯信息与欧盟责任人；Listing 需展示制造商/责任人信息。
+    - id: DE-EPR
+      title: 德国包装 LUCID / WEEE / 电池 EPR 注册
+      light: orange
+      triggers:
+      - general
+      documents:
+      - LUCID 包装注册号
+      - WEEE 注册号（电子类）
+      - BattG 电池注册号（含电池）
+      - 平台 EPR 备案
+      authority: Umweltbundesamt / stiftung ear
+      action: 没有 EPR 注册号可能被平台下架；电子/含电池品类分别确认 WEEE 与 BattG。
+    - id: DE-REACH
+      title: REACH / RoHS 化学物质限制
+      light: yellow
+      triggers:
+      - general
+      documents:
+      - REACH SVHC 筛查声明
+      - RoHS 测试报告（电子类）
+      - 材质检测报告
+      authority: ECHA
+      action: 准备 REACH/RoHS 合规文件；塑料、涂层、电子品类重点排查。
+    - id: DE-LFGB
+      title: 食品接触材料 LFGB / EU 1935/2004
+      light: orange
+      triggers:
+      - food_contact
+      documents:
+      - LFGB 或 EU 食品接触检测报告
+      - 符合性声明
+      - 德语标识
+      authority: BVL / German states
+      action: 厨具杯壶需 LFGB/EU 食品接触报告与声明。
+    - id: DE-COSMETIC
+      title: 欧盟化妆品 CPNP 通报与责任人
+      light: orange
+      triggers:
+      - cosmetic_skin
+      documents:
+      - CPNP 通报号
+      - 欧盟责任人
+      - CPSR 安全评估报告
+      - 德语/欧盟成分标签
+      authority: EU / BVL
+      action: 化妆品需 CPNP 通报并指定欧盟责任人。
+    - id: DE-WEEE
+      title: 电子电器 WEEE 与电池法
+      light: orange
+      triggers:
+      - electric
+      - wireless
+      - battery_lithium
+      - battery_button
+      documents:
+      - WEEE 注册号
+      - BattG 电池注册号
+      - 回收标识
+      - 运输鉴定
+      authority: stiftung ear / UBA
+      action: 电子含电池产品在德国上架前完成 WEEE 与电池注册。
+    - id: DE-TOY
+      title: 欧盟玩具安全指令 EN 71
+      light: orange
+      triggers:
+      - children_12_under
+      - infant
+      documents:
+      - EN 71 测试报告
+      - CE 声明
+      - 年龄警示（德语）
+      authority: EU / German market surveillance
+      action: 玩具类需 EN 71 与 CE，德语警示。
+    customs_import:
+    - id: DE-IMPORT-BASE
+      title: 欧盟/德国进口清关基础单证
+      light: yellow
+      triggers:
+      - general
+      documents:
+      - 商业发票
+      - 装箱单
+      - 提单/空运单
+      - EORI 号
+      - 欧盟 VAT 号
+      - 商品编码（TARIC/HS）
+      - 进口 VAT/IOSS 资料
+      action: 确认 EORI、VAT 与关税；IOSS 或平台代扣规则提前核对。
+    - id: DE-IMPORT-CE
+      title: 欧盟合规文件备查
+      light: orange
+      triggers:
+      - electric
+      - wireless
+      - children_12_under
+      - food_contact
+      - cosmetic_skin
+      documents:
+      - CE DoC
+      - 测试报告
+      - 欧盟责任人信息
+      - 德语标签
+      action: 清关/上架前备齐 CE 与责任人文件。
+    - id: DE-IMPORT-EPR
+      title: 德国 EPR 注册号核验
+      light: orange
+      triggers:
+      - general
+      documents:
+      - LUCID 包装注册号
+      - WEEE/BattG 注册号（如适用）
+      action: 平台与海关可能核验 EPR 注册号，提前注册。
+  JP:
+    label: 日本站 (JP)
+    trademark_links:
+    - name: J-PlatPat 商标检索
+      url: https://www.j-platpat.inpit.go.jp/
+    - name: WIPO Global Brand Database
+      url: https://branddb.wipo.int/
+    patent_links:
+    - name: Google Patents
+      url: https://patents.google.com/?q={q}
+    - name: J-PlatPat 专利检索
+      url: https://www.j-platpat.inpit.go.jp/
+    image_search:
+      name: Google Lens 以图查外观
+      url: https://lens.google.com/
+    listing_rules:
+    - id: JP-PSE
+      title: 电气用品安全法 PSE（菱形/圆形）
+      light: orange
+      triggers:
+      - electric
+      - heating
+      documents:
+      - PSE 认证/适合性证明
+      - 事业者届出
+      - 检查记录
+      - 日语说明书
+      authority: METI
+      action: 插电类电器需确认 PSE 菱形（特定电气用品）或圆形（非特定）及事业者届出。
+    - id: JP-PSC
+      title: 消费生活用产品安全法 PSC
+      light: orange
+      triggers:
+      - helmet_protective
+      - children_12_under
+      - heating
+      documents:
+      - PSC 适合性证明
+      - 技术基准符合证明
+      - 日语警示
+      authority: METI
+      action: 头盔、部分儿童用品、取暖器具等需确认 PSC 适用范围。
+    - id: JP-RADIO
+      title: 电波法技术适合认证（技適）
+      light: orange
+      triggers:
+      - wireless
+      documents:
+      - 技適マーク/適合証明書
+      - 无線設備の技術基準適合証明
+      authority: MIC
+      action: 蓝牙/WiFi 无线产品需技适认证，否则不得在日本销售。
+    - id: JP-FOOD
+      title: 食品卫生法食品接触材料
+      light: orange
+      triggers:
+      - food_contact
+      documents:
+      - 食品衛生法適合証明
+      - 材质溶出试验报告
+      - 日语标识
+      authority: MHLW / 厚生労働省
+      action: 厨具杯壶按食品卫生法准备材质与溶出检测。
+    - id: JP-TOY
+      title: ST 标志与儿童玩具安全
+      light: yellow
+      triggers:
+      - children_12_under
+      - infant
+      documents:
+      - ST 标志或同等安全测试
+      - 年龄警示（日语）
+      - 小零件试验
+      authority: 日本玩具協会 / 消費者庁
+      action: 儿童玩具建议取得 ST 标志并做日语警示。
+    - id: JP-LABEL
+      title: 家庭用品品质表示法与日语标签
+      light: yellow
+      triggers:
+      - textile_apparel
+      - general
+      documents:
+      - 日语品名/成分/尺寸/用途/使用注意事项
+      - 原产国标识
+      - 进口商信息
+      authority: 消費者庁 / METI
+      action: 纤维制品、家电、日用品等按品质表示法贴日语标签。
+    - id: JP-COSMETIC
+      title: 化妆品/医药部外品边界
+      light: orange
+      triggers:
+      - cosmetic_skin
+      - medical_claim
+      documents:
+      - 成分表
+      - 制造销售业许可/备案信息
+      - 日语标签
+      - 功效依据
+      authority: 厚生労働省 / PMDA
+      action: 避免医疗功效宣称；化妆品/医药部外品需对应许可与备案。
+    - id: JP-BATTERY
+      title: 锂电池运输与电器安全
+      light: orange
+      triggers:
+      - battery_lithium
+      - battery_button
+      documents:
+      - UN38.3
+      - MSDS
+      - 运输鉴定
+      - PSE 相关文件（如适用）
+      authority: METI / 国交省
+      action: 含锂电池产品准备 UN38.3 与运输鉴定。
+    customs_import:
+    - id: JP-IMPORT-BASE
+      title: 日本海关进口清关基础单证
+      light: yellow
+      triggers:
+      - general
+      documents:
+      - 商业发票
+      - 装箱单
+      - 提单/空运单
+      - HS 编码与关税表
+      - 进口商名义/税号信息
+      - 原产地证（如享协定税率）
+      action: 与报关行确认 HS 编码、关税与消费税（10%）；确认是否需电波法/食品卫生法相关文件。
+    - id: JP-IMPORT-FOOD
+      title: 食品接触/食品类检疫与申报
+      light: orange
+      triggers:
+      - food_contact
+      documents:
+      - 食品衛生法適合証明
+      - 成分/材质表
+      - 日语标签
+      authority: 検疫所 / 厚生労働省
+      action: 食品接触器具按日本食品卫生法备查。
+    - id: JP-IMPORT-WOOD
+      title: 植物检疫证明
+      light: yellow
+      triggers:
+      - plant_animal_material
+      documents:
+      - 植物检疫证书
+      - 熏蒸/热处理证明
+      authority: MAFF
+      action: 竹木藤制品确认植物检疫要求。
+  CA:
+    label: 加拿大站 (CA)
+    trademark_links:
+    - name: CIPO 加拿大商标检索
+      url: https://www.ic.gc.ca/app/opic-cipo/trd/eng/index.do
+    - name: WIPO Global Brand Database
+      url: https://branddb.wipo.int/
+    patent_links:
+    - name: Google Patents
+      url: https://patents.google.com/?q={q}
+    - name: CIPO 专利检索
+      url: https://ised-isde.canada.ca/cipo/patent-search
+    image_search:
+      name: Google Lens 以图查外观
+      url: https://lens.google.com/
+    listing_rules:
+    - id: CA-CCPSA
+      title: 加拿大消费品安全法 CCPSA（儿童/婴童用品）
+      light: orange
+      triggers:
+      - children_12_under
+      - infant
+      documents:
+      - CCPSA 符合性测试报告
+      - 年龄警示（英法双语）
+      - 小零件/铅镉邻苯检测
+      authority: Health Canada
+      action: 儿童/婴儿用品需 CCPSA 与双语警示；36 个月以下窒息风险重点排查。
+    - id: CA-ELECTRICAL
+      title: 加拿大电气安全 CSA / UL / cUL 认证
+      light: orange
+      triggers:
+      - electric
+      - wireless
+      - heating
+      documents:
+      - CSA/cUL/UL 认证标志
+      - 测试报告
+      - 英法双语说明书
+      authority: 省电气主管部门 / SCC
+      action: 电子电器需省级认可的安全认证标志，无线产品另需 ISED 认证。
+    - id: CA-ISED
+      title: ISED 无线设备认证（IC ID）
+      light: orange
+      triggers:
+      - wireless
+      documents:
+      - ISED/IC ID 证书
+      - 测试报告
+      - 双语标签
+      authority: ISED
+      action: 蓝牙/WiFi 类产品需 IC ID 才能在加销售。
+    - id: CA-FOOD-CONTACT
+      title: 加拿大食品接触材料合规
+      light: orange
+      triggers:
+      - food_contact
+      documents:
+      - 食品接触符合性声明
+      - 材质检测报告
+      - 英法双语标签
+      authority: Health Canada / CFIA
+      action: 杯壶饭盒需确认食品接触材料合规与双语标识。
+    - id: CA-COSMETIC
+      title: 加拿大化妆品通报与成分
+      light: orange
+      triggers:
+      - cosmetic_skin
+      documents:
+      - 化妆品通报（Cosmetic Notification）
+      - 成分表（INCI）
+      - 英法双语标签
+      authority: Health Canada
+      action: 化妆品需提交化妆品通报并满足英法双语标签。
+    - id: CA-BATTERY
+      title: 电池与运输安全
+      light: orange
+      triggers:
+      - battery_lithium
+      - battery_button
+      documents:
+      - UN38.3
+      - MSDS
+      - 电池安全测试
+      - 运输鉴定
+      authority: Transport Canada / Health Canada
+      action: 含锂电池产品准备 UN38.3 与运输文件。
+    - id: CA-TEXTILE
+      title: 纺织品标签法（英法双语）
+      light: yellow
+      triggers:
+      - textile_apparel
+      documents:
+      - 纤维成分测试
+      - 英法双语护理标签
+      authority: Competition Bureau / Innovation, Science and Economic Development
+        Canada
+      action: 服装家纺需英法双语成分与护理标签。
+    - id: CA-BILINGUAL
+      title: 消费者包装与说明书英法双语
+      light: yellow
+      triggers:
+      - general
+      documents:
+      - 英法双语产品标签
+      - 双语说明书
+      - 双语警示
+      authority: Competition Bureau / Health Canada
+      action: 加拿大要求标签与说明书英法双语，提前排版不要后贴。
+    customs_import:
+    - id: CA-IMPORT-BASE
+      title: 加拿大 CBSA 进口清关基础单证
+      light: yellow
+      triggers:
+      - general
+      documents:
+      - 商业发票
+      - 装箱单
+      - 提单/空运单
+      - HS 编码
+      - 原产地证（按需）
+      - 进口商 BN/税号
+      action: 确认 CBSA 报关、关税与 GST/HST；低价值免税额度按最新规则核对。
+    - id: CA-IMPORT-CFIA
+      title: 食品/植物/木制品 CFIA 检疫
+      light: orange
+      triggers:
+      - food_contact
+      - plant_animal_material
+      documents:
+      - 植物检疫证书
+      - 熏蒸证明
+      - 食品进口申报
+      authority: CFIA
+      action: 木竹藤与食品接触类确认 CFIA 要求。
+    - id: CA-IMPORT-COMPLIANCE
+      title: 双语标签与安全认证备查
+      light: yellow
+      triggers:
+      - children_12_under
+      - electric
+      - wireless
+      - cosmetic_skin
+      documents:
+      - 英法双语标签
+      - CSA/ISED/Health Canada 文件
+      action: 清关上架前准备双语标签与认证文件。
+  AU:
+    label: 澳洲站 (AU)
+    trademark_links:
+    - name: IP Australia 商标检索
+      url: https://www.ipaustralia.gov.au/search-and-database
+    - name: WIPO Global Brand Database
+      url: https://branddb.wipo.int/
+    patent_links:
+    - name: Google Patents
+      url: https://patents.google.com/?q={q}
+    - name: IP Australia 专利检索
+      url: https://www.ipaustralia.gov.au/search-and-database
+    image_search:
+      name: Google Lens 以图查外观
+      url: https://lens.google.com/
+    listing_rules:
+    - id: AU-RCM
+      title: 澳洲 RCM 标志与电气安全
+      light: orange
+      triggers:
+      - electric
+      - wireless
+      - heating
+      documents:
+      - RCM 符合性声明
+      - AS/NZS 测试报告
+      - 澳洲供应商注册信息
+      authority: ACCC / EESS
+      action: 插电/无线电子需 RCM 与对应 AS/NZS 测试；供应商在 EESS 数据库登记。
+    - id: AU-ACCC
+      title: ACCC 强制安全标准（玩具/头盔/纽扣电池等）
+      light: orange
+      triggers:
+      - children_12_under
+      - infant
+      - helmet_protective
+      - battery_button
+      documents:
+      - AS/NZS 玩具安全测试
+      - 头盔标准测试
+      - 纽扣电池安全标准
+      - 年龄警示
+      authority: ACCC
+      action: 儿童玩具、头盔、含纽扣电池产品必须符合 ACCC 强制标准。
+    - id: AU-FOOD-CONTACT
+      title: 食品接触材料与 FSANZ 要求
+      light: orange
+      triggers:
+      - food_contact
+      documents:
+      - 食品接触材料符合性声明
+      - 材质检测报告
+      - 英文标签
+      authority: FSANZ
+      action: 杯壶厨具确认材质与标签合规。
+    - id: AU-COSMETIC
+      title: 化妆品/防晒等 AICIS 与 TGA 边界
+      light: orange
+      triggers:
+      - cosmetic_skin
+      - medical_claim
+      documents:
+      - 成分表
+      - AICIS 合规
+      - TGA 注册（如为治疗用品/防晒）
+      authority: AICIS / TGA
+      action: 防晒/治疗/医疗宣称可能触发 TGA 注册；普通化妆品按 AICIS 规则。
+    - id: AU-BATTERY
+      title: 锂电池运输与电池安全
+      light: orange
+      triggers:
+      - battery_lithium
+      - battery_button
+      documents:
+      - UN38.3
+      - MSDS
+      - 运输鉴定
+      - 电池安全测试
+      authority: CASA / ACCC
+      action: 含锂电池产品需准备运输与安全文件。
+    - id: AU-TEXTILE
+      title: 纺织品护理标签与成分
+      light: yellow
+      triggers:
+      - textile_apparel
+      documents:
+      - 纤维成分测试
+      - 英文护理标签
+      authority: ACCC
+      action: 按澳洲护理标签标准标注纤维成分与洗护。
+    - id: AU-RECYCLE
+      title: 包装回收与环保标识
+      light: yellow
+      triggers:
+      - general
+      documents:
+      - 包装材质说明
+      - 回收标识（按需）
+      - 包装 EPR 义务评估
+      authority: APCO / 州监管
+      action: 确认包装回收义务与标识要求。
+    customs_import:
+    - id: AU-IMPORT-BASE
+      title: 澳洲 ABF 进口清关基础单证
+      light: yellow
+      triggers:
+      - general
+      documents:
+      - 商业发票
+      - 装箱单
+      - 提单/空运单
+      - HS 编码
+      - 进口商 ABN
+      - 原产地证（如适用）
+      action: 确认 ABF 报关、关税与 10% GST；低价值商品 GST 代扣规则提前核对。
+    - id: AU-IMPORT-BIOSECURITY
+      title: 澳洲生物安全检疫（木/植物/食品类）
+      light: orange
+      triggers:
+      - plant_animal_material
+      - food_contact
+      documents:
+      - 植物检疫证书
+      - 熏蒸证明
+      - 清洁声明
+      - 生物安全申报
+      authority: DAFF
+      action: 竹木藤与食品类入境前确认 DAFF 生物安全要求，避免扣留销毁。
+    - id: AU-IMPORT-COMPLIANCE
+      title: RCM/ACCC 合规文件备查
+      light: orange
+      triggers:
+      - electric
+      - wireless
+      - children_12_under
+      - helmet_protective
+      - battery_button
+      documents:
+      - RCM 声明
+      - AS/NZS 测试报告
+      - ACCC 强制标准符合证明
+      action: 清关与上架前准备合规文件。
+generic_trademark_traps:
+- term: Q-tips
+  generic: cotton swabs
+  owner: Unilever
+- term: Velcro
+  generic: hook and loop
+  owner: Velcro
+- term: Ziploc
+  generic: resealable zipper bag
+  owner: S.C. Johnson
+- term: Band-Aid
+  generic: adhesive bandage
+  owner: Kenvue
+- term: Kleenex
+  generic: facial tissue
+  owner: Kimberly-Clark
+- term: Post-it
+  generic: sticky notes
+  owner: 3M
+- term: Scotch tape
+  generic: clear tape
+  owner: 3M
+- term: Sharpie
+  generic: permanent marker
+  owner: Newell Brands
+- term: Tupperware
+  generic: food storage container
+- term: Crock-Pot
+  generic: slow cooker
+- term: Instant Pot
+  generic: electric pressure cooker
+- term: Bubble Wrap
+  generic: bubble cushioning wrap
+  owner: Sealed Air
+- term: Styrofoam
+  generic: foam / polystyrene foam
+- term: Popsicle
+  generic: ice pop
+  owner: Unilever
+- term: Vaseline
+  generic: petroleum jelly
+  owner: Unilever
+- term: Chapstick
+  generic: lip balm
+- term: Jacuzzi
+  generic: hot tub / whirlpool
+- term: Frisbee
+  generic: flying disc
+  owner: Wham-O
+- term: Hula Hoop
+  generic: exercise hoop
+  owner: Wham-O
+- term: Jet Ski
+  generic: personal watercraft
+  owner: Kawasaki
+- term: Onesie
+  generic: baby bodysuit
+  owner: Gerber
+- term: Magic Eraser
+  generic: melamine sponge
+  owner: Procter & Gamble
+- term: Swiffer
+  generic: dust mop / sweeper pads
+  owner: Procter & Gamble
+- term: Play-Doh
+  generic: modeling dough
+  owner: Hasbro
+- term: Lego
+  generic: building blocks
+- term: Taser
+  generic: stun device
+  owner: Axon
+- term: Teflon
+  generic: non-stick coating / PTFE
+  owner: Chemours
+- term: Lycra
+  generic: spandex / elastane
+- term: Gore-Tex
+  generic: waterproof breathable membrane
+  owner: W. L. Gore
+- term: Kevlar
+  generic: aramid fiber
+  owner: DuPont
+- term: Plexiglas
+  generic: acrylic sheet
+- term: Super Glue
+  generic: instant adhesive / cyanoacrylate glue
+- term: Ping-Pong
+  generic: table tennis
+- term: Rollerblade
+  generic: inline skates
+- term: Crayola
+  generic: crayons
+- term: K-Cup
+  generic: single-serve coffee pod
+  owner: Keurig
+- term: WD-40
+  generic: penetrating lubricant
+- term: Windex
+  generic: glass cleaner
+  owner: S.C. Johnson
+- term: Pop It
+  generic: fidget popper
+- term: Dumpster
+  generic: roll-off container

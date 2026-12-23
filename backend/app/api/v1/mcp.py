@@ -6,7 +6,9 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.core.connectors import CAPABILITY_LABELS, connector_registry, user_routes
-from app.core.mcp_client import mcp_client_pool
+from app.core import mcp_import
+from app.core.mcp_client import mcp_client_pool, discover_mcp_servers
+from app.core.mcp_stdio import url_host
 from app.core.settings_store import settings_store
 
 router = APIRouter(prefix="/mcp", tags=["数据源"])
@@ -31,6 +33,12 @@ class CustomConnectorRequest(BaseModel):
 
 
 def _mask(spec: Dict[str, Any]) -> Dict[str, Any]:
+    if spec.get("imported_from"):
+        # 导入服务的路径、参数和描述均可能包含密钥，仅返回展示字段。
+        out = {k: spec.get(k) for k in ("transport", "source", "imported_from", "connector", "name")}
+        if spec.get("url"):
+            out["url"] = url_host(spec["url"])
+        return out
     out = dict(spec)
     if out.get("headers"):
         out["headers"] = {k: "••••" for k in out["headers"]}
@@ -43,6 +51,36 @@ def _mask(spec: Dict[str, Any]) -> Dict[str, Any]:
 
 class RoutesRequest(BaseModel):
     routes: Dict[str, List[str]] = Field(..., description="能力 → 连接器顺序，如 {\"market.product_search\": [\"sellersprite\", \"sorftime\"]}；空列表删除该条覆盖")
+
+
+class SyncRequest(BaseModel):
+    tokens: List[str] = Field(..., min_length=1, max_length=100)
+
+
+def _refresh():
+    reg = mcp_client_pool.refresh_registry()
+    connector_registry.clear_cache()
+    return reg
+
+
+@router.get("/discovery", summary="扫描本机其他 Agent 的 MCP 配置，不启动任何程序")
+async def scan_hosts():
+    custom = settings_store.get("connectors", "custom", default=[]) or []
+    preview, _ = mcp_import.scan(discover_mcp_servers(), custom)
+    return preview
+
+
+@router.post("/discovery/sync", summary="从本机同步选中项，不覆盖已有服务")
+async def sync_hosts(req: SyncRequest):
+    custom = settings_store.get("connectors", "custom", default=[]) or []
+    _, choices = mcp_import.scan(discover_mcp_servers(), custom)
+    try:
+        selected = mcp_import.select(req.tokens, choices)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    settings_store.set("connectors", "custom", custom + selected)
+    _refresh()
+    return {"added": [s["id"] for s in selected]}
 
 
 @router.get("/connectors", summary="连接器列表与健康状态（真实探测，3 分钟缓存）")
@@ -92,7 +130,7 @@ async def list_servers():
 
 @router.post("/servers/refresh", summary="重新读取 ~/.claude.json、ZCode 与本地自定义配置")
 async def refresh_servers():
-    reg = mcp_client_pool.refresh_registry()
+    reg = _refresh()
     return {"count": len(reg), "servers": list(reg)}
 
 
@@ -135,6 +173,8 @@ async def upsert_custom(req: CustomConnectorRequest):
     if req.transport == "stdio" and not req.command:
         raise HTTPException(status_code=400, detail="stdio 连接器需要启动命令")
     all_customs = settings_store.get("connectors", "custom", default=[]) or []
+    if any(c.get("id") == req.id and c.get("imported_from") for c in all_customs):
+        raise HTTPException(status_code=409, detail="请从原应用更新配置，移除智库中的副本后重新同步")
     customs = [c for c in all_customs if c.get("id") != req.id]
     new_spec = req.model_dump(exclude_none=True)
     # 编辑：表单里没动过的密钥显示为 ••••，保存时沿用原值；原值取本地自定义，没有就取 Claude / ZCode 里读到的
@@ -142,7 +182,7 @@ async def upsert_custom(req: CustomConnectorRequest):
     _keep_secrets(new_spec, old)
     customs.append(new_spec)
     settings_store.set("connectors", "custom", customs)
-    mcp_client_pool.refresh_registry()
+    _refresh()
     return {"status": "success", "id": req.id}
 
 
@@ -153,7 +193,7 @@ async def delete_custom(server_id: str):
     if len(left) == len(customs):
         raise HTTPException(status_code=404, detail="未找到")
     settings_store.set("connectors", "custom", left)
-    mcp_client_pool.refresh_registry()
+    _refresh()
     return {"deleted": server_id}
 
 
@@ -170,5 +210,5 @@ async def list_mcp_sources():
 
 @router.post("/sources/refresh", summary="（兼容）刷新数据源")
 async def refresh_mcp_sources():
-    mcp_client_pool.refresh_registry()
+    _refresh()
     return await list_mcp_sources()

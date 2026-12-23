@@ -18,6 +18,7 @@ class KnowledgeService:
 
     def __init__(self):
         self.kb_root: Optional[Path] = self._resolve_kb_path()
+        self.user_cards_dir: Path = settings.STORAGE_DIR / "knowledge_user" / "cards"
         self._cards_cache: Dict[str, KnowledgeCardDetail] = {}
         self._playbooks_cache: List[PlaybookItem] = []
         self._scenario_rules_cache: Dict[str, Any] = {}
@@ -33,10 +34,7 @@ class KnowledgeService:
         自动检测外挂「母库」路径（开发者机器上有，买家机器上通常没有）。
         买家机器只靠随包发布的 knowledge_hub，见 __init__ 里无条件的本地索引加载。
         """
-        candidates = [
-            Path(settings.PRIMARY_SELECTION_KB_PATH),
-            Path(settings.SECONDARY_SELECTION_KB_PATH),
-        ]
+        candidates = settings.resolve_selection_kb_paths()
         for path in candidates:
             if not path.exists():
                 continue
@@ -167,7 +165,82 @@ class KnowledgeService:
                 if parsed:
                     self._cards_cache[parsed.card_id] = parsed
 
+        # 4. 扫描自进化中心生成/用户沉淀的知识卡（运行时数据，升级不覆盖）
+        if self.user_cards_dir.exists():
+            for card_file in sorted(self.user_cards_dir.glob("KC-*.md")):
+                parsed = self._parse_card_markdown(card_file)
+                if parsed:
+                    self._cards_cache[parsed.card_id] = parsed
+
         logger.info("已建立知识库全量卡片索引: %d 张卡片 (含母库与垂直赛道包)", len(self._cards_cache))
+
+    # ---------------- 自进化知识卡（写入 data_storage/knowledge_user） ----------------
+
+    def reload_cards(self) -> None:
+        """重新扫描卡片索引（自进化中心生成或删除新卡后调用，无需重启服务）。"""
+        self._cards_cache = {}
+        self._load_cards_index()
+
+    def save_user_card(self, card: Dict[str, Any]) -> Dict[str, Any]:
+        """把一条蒸馏出的知识卡写入用户卡目录并立即进入索引。
+
+        card: {card_id, title, conclusion, mechanism, operation, source_name, source_feed_id,
+               kind, confidence?, tags?}
+        """
+        cid = re.sub(r"[^A-Za-z0-9\-]", "", str(card.get("card_id") or "")).strip("-")[:40]
+        if not cid.startswith("KC-"):
+            raise ValueError("知识卡编号必须形如 KC-EVO-XXXX")
+        title = str(card.get("title") or cid).strip()[:100]
+        tags = card.get("tags") if isinstance(card.get("tags"), dict) else {}
+        front = {
+            "card_id": cid,
+            "title": title,
+            "author": str(card.get("author") or "自进化中心（用户投喂）")[:80],
+            "authority": str(card.get("authority") or "C"),
+            "confidence": float(card.get("confidence") or 0.55),
+            "knowledge_type": str(card.get("knowledge_type") or "evolution"),
+            "tags": {
+                "selection_mode": list(tags.get("selection_mode") or ["自进化", "投喂蒸馏"]),
+                "entry_path": list(tags.get("entry_path") or ["方法论与打法投喂"]),
+                "selection_phase": list(tags.get("selection_phase") or ["通用"]),
+            },
+            "sources": [s for s in (card.get("sources") or []) if isinstance(s, dict)] or [
+                {"name": str(card.get("source_name") or "用户投喂原文"), "feed_id": card.get("source_feed_id") or ""}
+            ],
+        }
+        if card.get("parameters") and isinstance(card.get("parameters"), dict):
+            front["parameters"] = card["parameters"]
+        fm = yaml.safe_dump(front, allow_unicode=True, sort_keys=False).strip()
+        conclusion = str(card.get("conclusion") or "").strip() or title
+        mechanism = str(card.get("mechanism") or "").strip() or "来自用户投喂原文的要点提炼，尚未经实测核验。"
+        operation = str(card.get("operation") or "").strip() or "结合自己的品类做小范围验证，再决定是否固化为团队标准。"
+        body = (f"---\n{fm}\n---\n\n# {cid}：{title}\n\n"
+                f"## 结论\n{conclusion}\n\n## 机制\n{mechanism}\n\n## 操作\n{operation}\n")
+        self.user_cards_dir.mkdir(parents=True, exist_ok=True)
+        path = self.user_cards_dir / f"{cid}.md"
+        path.write_text(body, encoding="utf-8")
+        parsed = self._parse_card_markdown(path)
+        if parsed:
+            self._cards_cache[parsed.card_id] = parsed
+        logger.info("已保存自进化知识卡 %s → %s", cid, path)
+        return {"card_id": cid, "title": title, "path": str(path),
+                "conclusion": conclusion, "mechanism": mechanism, "operation": operation}
+
+    def delete_user_card(self, card_id: str) -> bool:
+        cid = re.sub(r"[^A-Za-z0-9\-]", "", str(card_id or "")).strip("-")
+        if not cid or not cid.startswith("KC-"):
+            return False
+        path = (self.user_cards_dir / f"{cid}.md").resolve()
+        if self.user_cards_dir.resolve() not in path.parents or not path.is_file():
+            return False
+        path.unlink()
+        self._cards_cache.pop(cid, None)
+        return True
+
+    def list_user_card_ids(self) -> List[str]:
+        if not self.user_cards_dir.exists():
+            return []
+        return sorted(p.stem for p in self.user_cards_dir.glob("KC-*.md"))
 
     def _load_playbooks_index(self) -> None:
         """

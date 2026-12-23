@@ -16,6 +16,7 @@
 """
 import argparse
 import os
+import plistlib
 import signal
 import socket
 import subprocess
@@ -27,8 +28,26 @@ from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent
 BACKEND_DIR = ROOT_DIR / "backend"
-LOG_DIR = ROOT_DIR / "data_storage" / "logs"
-LOG_PATH = LOG_DIR / "server.log"
+
+
+def _mac_manager() -> Path | None:
+    """只接管本机 LaunchAgent 明确绑定的这一份项目。"""
+    if sys.platform != "darwin":
+        return None
+    lib = Path.home() / "Library"
+    manager = lib / "Application Support/AI选品智库/service.sh"
+    if not os.access(manager, os.X_OK):
+        return None
+    try:
+        job = plistlib.loads((lib / "LaunchAgents/com.starsky.xuanpin.zhiku.plist").read_bytes())
+        return manager if job["EnvironmentVariables"]["XUANPIN_ROOT"] == str(ROOT_DIR) else None
+    except (OSError, ValueError, TypeError, KeyError, plistlib.InvalidFileException):
+        return None
+
+
+MANAGER = _mac_manager()
+LOG_DIR = Path.home() / "Library/Logs/AI选品智库" if MANAGER else ROOT_DIR / "data_storage" / "logs"
+LOG_PATH = LOG_DIR / ("backend.log" if MANAGER else "server.log")
 PID_PATH = LOG_DIR / "launcher.pid"
 ICON_PATH = ROOT_DIR / "assets" / "app_icon.ico"
 
@@ -188,6 +207,8 @@ def pid_alive(pid: int) -> bool:
 
 def start() -> bool:
     """拉起后端（已在跑就复用），成功返回 True。"""
+    if MANAGER:
+        return subprocess.run([str(MANAGER), "background", str(ROOT_DIR)]).returncode == 0
     if is_healthy():
         if read_pid() is None:
             _adopt_pid()  # 记下 pid，--stop 才找得到
@@ -232,6 +253,8 @@ def start() -> bool:
 
 
 def stop() -> bool:
+    if MANAGER:
+        return subprocess.run([str(MANAGER), "stop", str(ROOT_DIR)]).returncode == 0
     pid = read_pid()
     if pid is None or not pid_alive(pid):
         PID_PATH.unlink(missing_ok=True)

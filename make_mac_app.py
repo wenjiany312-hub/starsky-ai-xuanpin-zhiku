@@ -26,6 +26,7 @@
 """
 import argparse
 import plistlib
+import re
 import shlex
 import shutil
 import subprocess
@@ -37,7 +38,18 @@ ROOT_DIR = Path(__file__).resolve().parent
 DIST_DIR = ROOT_DIR / "dist"
 APP_NAME = "AI选品智库"
 BUNDLE_ID = "com.aixuanpin.zhiku"
-VERSION = "3.0.0"
+
+
+def read_app_version() -> str:
+    cfg = ROOT_DIR / "backend" / "app" / "core" / "config.py"
+    if cfg.is_file():
+        m = re.search(r'APP_VERSION\s*:\s*str\s*=\s*"([^"]+)"', cfg.read_text(encoding="utf-8"))
+        if m:
+            return m.group(1)
+    return "3.0.1"
+
+
+VERSION = read_app_version()
 FALLBACK_ICON = ROOT_DIR / "assets" / "app_icon_mac.png"
 
 # 与 frontend/public/favicon.svg 同一套比例与配色
@@ -226,6 +238,17 @@ msg() {{
 }}
 
 healthy() {{ /usr/bin/curl -s -m 2 "$BASE/health" 2>/dev/null | /usr/bin/grep -q healthy; }}
+
+# 本机可选的 launchd 托管。其他安装目录返回 64，继续使用独立启动器。
+MANAGER="$HOME/Library/Application Support/AI选品智库/service.sh"
+if [ -x "$MANAGER" ]; then
+  "$MANAGER" "$MODE" "$APP_DIR" >>"$LOG" 2>&1
+  result=$?
+  if [ "$result" -ne 64 ]; then
+    [ "$result" -eq 0 ] || msg "选品智库服务操作失败，请检查 Tool Disk 是否挂载，并查看 $LOG"
+    exit "$result"
+  fi
+fi
 
 # 先摸一下移动硬盘。系统第一次会弹「想访问可移除卷宗」的授权框；没授权时读文件不是报错，
 # 而是一直卡在 open() 里（2026-11-03 实测后端就停在这里，看起来像「启动超时」）。

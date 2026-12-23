@@ -21,6 +21,11 @@ FACT_KEYS = (
     "sale_price_usd", "purchase_cost_usd", "freight_usd", "fba_fee_usd",
     "referral_fee_usd", "net_profit_usd", "cost_ceiling_usd", "review_band_difficulty_pct",
     "landed_cost_ratio", "fba_fee_ratio", "size_tier", "cny_usd_rate",
+    # v4 第 2 期：多国本币/VAT 精细成本与保本 CPC
+    "sale_price_local", "currency", "vat_rate_pct", "vat_amount_usd", "net_sale_local",
+    "net_profit_after_ad_usd", "net_margin_after_ad_pct", "breakeven_acos_pct",
+    "breakeven_cpc_local", "breakeven_cpc_usd", "target_cpc_local", "cost_model",
+    "factory_score", "compliance_checklist",
     # 以图识货：模型看图得到的产品描述与关键词，以及 1688 以图搜同款 / 外观专利以图检索的命中
     "image_product_zh", "image_product_en", "image_keyword", "image_keyword_zh",
     "image_confidence", "image_category", "image_features", "image_risk_flags",
@@ -543,7 +548,28 @@ def _fetched(src: Dict[str, Any]) -> bool:
     return bool(src.get("eid")) and not src.get("error") and "payload" in src
 
 
-def parse_1688(payload: Any, query: str = "") -> Dict[str, Any]:
+def _offer_price(rec: dict) -> Optional[float]:
+    """本地搜索卡整数和小数有时跨 DOM 节点，例如 ¥ 3 .28，price_hint 仅保留了 3。"""
+    price = _first_num(rec, _PRICE_KEYS)
+    if price is not None and rec.get("price_hint") and not rec.get("price"):
+        match = re.search(r"[¥￥]\s*(\d+)\s*\.\s*(\d{1,2})(?!\d)", str(rec.get("card_text") or ""))
+        if match and int(match[1]) == price:
+            price = float(f"{match[1]}.{match[2]}")
+    return price if price and price > 0 else None
+
+
+def _offer_matches(rec: dict, grams: List[str], product: str) -> bool:
+    if _offer_relevance(rec, grams) < 0.34:
+        return False
+    # 采购词可以比产品概念短，仍须保留明确的材质限制。只排除有明显冲突的报价。
+    title = str(rec.get("title") or rec.get("name") or "")
+    metal = r"金属|不锈钢|碳钢|铁艺|铝合金"
+    if re.search(metal, product) and "塑料" in title and not re.search(metal, title):
+        return False
+    return True
+
+
+def parse_1688(payload: Any, query: str = "", product: str = "") -> Dict[str, Any]:
     """
     兼容 sorftime ali1688_similar_product 与本地 1688_scraper search_offers 两套字段。
     只统计能确认是“报价记录”的条目：含价格或 MOQ，避免把说明文字当供应商。
@@ -563,7 +589,7 @@ def parse_1688(payload: Any, query: str = "") -> Dict[str, Any]:
         if not priced:
             continue
         raw = max(raw, len(priced))
-        hits = [x for x in priced if _offer_relevance(x, grams) >= 0.34]
+        hits = [x for x in priced if _offer_matches(x, grams, product or query)]
         if len(hits) >= 2 and len(hits) >= len(records):
             records = hits
     if not records:
@@ -573,7 +599,7 @@ def parse_1688(payload: Any, query: str = "") -> Dict[str, Any]:
         return out
     prices, moqs, suppliers, titles = [], [], set(), []
     for rec in records:
-        p = _first_num(rec, _PRICE_KEYS)
+        p = _offer_price(rec)
         if p is not None and p > 0:
             prices.append(p)
         m = _first_num(rec, _MOQ_KEYS)
@@ -595,13 +621,13 @@ def parse_1688(payload: Any, query: str = "") -> Dict[str, Any]:
     return out
 
 
-def supply_offer_cards(payload: Any, query: str = "", limit: int = 6) -> List[Dict[str, Any]]:
+def supply_offer_cards(payload: Any, query: str = "", limit: int = 6, product: str = "") -> List[Dict[str, Any]]:
     """给报告配图用：挑出与搜索词相关、带主图的 1688 报价，按相关度取前 limit 条。"""
     grams = _query_grams(query)
     best: List[Dict[str, Any]] = []
     for group in _lists(payload):
         priced = [x for x in group if isinstance(x, dict) and _first_num(x, _PRICE_KEYS) is not None]
-        hits = [x for x in priced if _offer_relevance(x, grams) >= 0.34]
+        hits = [x for x in priced if _offer_matches(x, grams, product or query)]
         if len(hits) > len(best):
             best = hits
     best = sorted(best, key=lambda r: (not (_first_num(r, _PRICE_KEYS) or 0) > 0, -_offer_relevance(r, grams)))[:limit]  # 有标价的排前面
@@ -616,7 +642,7 @@ def supply_offer_cards(payload: Any, query: str = "", limit: int = 6) -> List[Di
         cards.append({
             "image": str(r.get("photo") or r.get("image") or r.get("img") or r.get("pic") or "").strip(),
             "title": next((str(r[k]).strip() for k in _TITLE_KEYS if r.get(k)), ""),
-            "price_cny": _first_num(r, _PRICE_KEYS),
+            "price_cny": _offer_price(r),
             "moq": moq,
             "supplier": next((str(r[k]).strip() for k in _SUPPLIER_KEYS if r.get(k)), ""),
             "sales_30d": _first_num(r, ("sales_of_30d", "sales_30d", "sold_30d")),
@@ -787,6 +813,10 @@ def voc_relevant(line: str, keyword: str) -> bool:
     if not core:
         return True
     text = (line or "").lower()
+    # wall mount / holder 是通用安装方式，不能只靠这些词把相框挂架认成水管挂架。
+    subject = [t for t in core if t not in {"wall", "mount", "mounted", "holder", "rack", "stand", "bracket", "hook"}]
+    if subject and not any(re.search(r"(?<![a-z0-9])" + re.escape(t), text) for t in subject):
+        return False
     hit = sum(1 for t in core if re.search(r"(?<![a-z0-9])" + re.escape(t), text))
     need = len(core) if len(core) <= 2 else -(-len(core) * 6 // 10)
     return hit >= need
@@ -1150,6 +1180,17 @@ def build(sources: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
             refs["peer_screen_source"] = peer.get("eid") or ""
 
 
+    # 非美站搜索样本经常只有 price，没有币种。保留原始样本，但不要用裸数做美元测算。
+    market = sources.get("target_market") or "US"
+    if market != "US" and "avg_price_usd" in facts:
+        price_source = next((s for s in (comp, peer, up) if s.get("eid") == refs.get("avg_price_usd")), {})
+        payload = price_source.get("payload")
+        currency = payload.get("currency") if isinstance(payload, dict) else None
+        if price_source is not up and currency != "USD":
+            price = facts.pop("avg_price_usd")
+            refs.pop("avg_price_usd", None)
+            assumptions.append(f"{market} 站竞品中位价 {price} 未确认美元口径，未自动填入目标售价。请补充单件美元售价")
+
     info = sources.get("keyword_info") or {}
     if info.get("payload"):
         d = parse_xydc_keyword_info(info["payload"], facts.get("keyword", ""))
@@ -1166,7 +1207,7 @@ def build(sources: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
     supply = sources.get("supply") or {}
     if _fetched(supply):
         d = parse_1688(supply.get("payload") or [], str(supply.get("query") or facts.get("keyword_zh")
-                                                        or facts.get("keyword") or ""))
+                                                        or facts.get("keyword") or ""), sources.get("product_title") or "")
         if not d:
             # 查成功、一条报价都没回：1688 0 报价是事实，不是缺数据（回了但全对不上的，parse 会记 raw_count）
             d = {"supply_offers": 0}

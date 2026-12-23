@@ -45,10 +45,15 @@ CAPABILITY_LABELS: Dict[str, str] = {
     "supply.1688_image_search": "1688 以图搜同款（只收公网图片 URL）",
     "supply.1688_offer": "1688 单品详情（SKU/阶梯价/主图）",
     "supply.1688_media": "1688 图片与视频下载",
+    "supply.shopee_search": "Shopee 同款跨市场比价（东南亚/台湾/巴西）",
     "ip.patent_keyword": "专利关键词检索",
     "ip.patent_image": "外观专利以图检索",
     "social.reddit": "Reddit 真实用户讨论",
     "social.quora": "Quora 真实用户提问",
+    "radar.tiktok_trending": "TikTok Shop 跨平台热销探测",
+    "radar.temu_trending": "Temu 跨平台热卖探测",
+    "radar.walmart_trending": "Walmart 北美热卖探测",
+    "radar.potential_products": "站点近期爆发潜力爆款发现",
 }
 
 # 能力 → 连接器优先级（主源在前，备源在后）
@@ -77,10 +82,24 @@ CAPABILITY_ROUTES: Dict[str, List[str]] = {
     "supply.1688_image_search": ["sorftime"],
     "supply.1688_offer": ["1688_scraper", "sorftime"],
     "supply.1688_media": ["1688_scraper"],
+    "supply.shopee_search": ["sorftime"],
     "ip.patent_keyword": ["sorftime"],
     "ip.patent_image": ["sorftime"],
     "social.reddit": ["sorftime"],
     "social.quora": ["sorftime"],
+    "radar.tiktok_trending": ["sorftime"],
+    "radar.temu_trending": ["sorftime"],
+    "radar.walmart_trending": ["sorftime"],
+    "radar.potential_products": ["xydc", "sorftime"],
+}
+
+# 雷达第二轨 MCP 能力的站点支持矩阵：(能力, 连接器) -> 支持的站点集合
+RADAR_CONNECTOR_SITES: Dict[Any, set] = {
+    ("radar.tiktok_trending", "sorftime"): {"US", "UK", "JP"},
+    ("radar.temu_trending", "sorftime"): {"US", "DE"},
+    ("radar.walmart_trending", "sorftime"): {"US"},
+    ("radar.potential_products", "xydc"): {"US", "UK", "DE", "CA"},
+    ("radar.potential_products", "sorftime"): {"US", "UK", "DE"},
 }
 
 
@@ -138,12 +157,19 @@ _CONNECTORS: List[ConnectorDef] = [
             "supply.1688_search": "ali1688_similar_product",
             "supply.1688_image_search": "ali1688_product_search_from_image",
             "supply.1688_offer": "ali1688_product_request",
+            "supply.shopee_search": "shopee_product_search_from_name",
             "ip.patent_keyword": "patent_search_from_keyword",
             "ip.patent_image": "patent_search_from_image",
             "social.reddit": "reddit_post_search",
             "social.quora": "quora_question_search",
+            "radar.tiktok_trending": "tiktok_product_search_from_name",
+            "radar.temu_trending": "temu_product_search_from_name",
+            "radar.walmart_trending": "walmart_product_search_from_name",
+            "radar.potential_products": "potential_product",
         },
         arg_adapters={"supply.1688_search": {"keyword": "search_name"},
+                      "supply.1688_offer": {"offer_id": "product_id"},
+                      "supply.shopee_search": {"keyword": "name", "site": "site"},
                       "social.reddit": {"keyword": "search_name"},
                       "social.quora": {"keyword": "search_name"},
                       # sorftime product_search 只认 amz_site（US/GB/DE…），一页固定 20 条
@@ -166,6 +192,7 @@ _CONNECTORS: List[ConnectorDef] = [
             "market.asin_profile": "get_asin_info",
             "market.asin_traffic": "get_asin_traffic",
             "market.breakout_products": "discover_breakout_products",
+            "radar.potential_products": "discover_breakout_products",
         },
         quota_tool="get_account_credit_quota", quota_parser="xydc",
     ),
@@ -481,6 +508,40 @@ def _xydc_products(args: Dict[str, Any]) -> Dict[str, Any]:
             "intent_summary": "取该词头部商品的价格、评论数与月销量，供六道门判定使用"}
 
 
+def _sorftime_tiktok(args: Dict[str, Any]) -> Dict[str, Any]:
+    country = str(args.get("country") or "US").upper()
+    site = {"UK": "GB"}.get(country, country)
+    kw = str(args.get("keyword") or "organizer").strip() or "organizer"
+    return {"name": kw, "site": site, "query_type": 1, "page": 1}
+
+
+def _sorftime_temu(args: Dict[str, Any]) -> Dict[str, Any]:
+    country = str(args.get("country") or "US").upper()
+    site = "EU" if country in ("DE", "UK", "FR", "IT", "ES") else "US"
+    kw = str(args.get("keyword") or "organizer").strip() or "organizer"
+    return {"name": kw, "site": site, "page": 1}
+
+
+def _sorftime_walmart(args: Dict[str, Any]) -> Dict[str, Any]:
+    kw = str(args.get("keyword") or "organizer").strip() or "organizer"
+    return {"name": kw, "query_type": 1, "page": 1}
+
+
+def _sorftime_potential(args: Dict[str, Any]) -> Dict[str, Any]:
+    country = str(args.get("country") or "US").upper()
+    site = {"UK": "GB"}.get(country, country)
+    return {"amz_site": site, "search_name": str(args.get("keyword") or "").strip(), "page": 1}
+
+
+def _xydc_breakout(args: Dict[str, Any]) -> Dict[str, Any]:
+    country = str(args.get("country") or "US").upper()
+    return {
+        "country": country,
+        "user_task": f"发现 {country} 站近期有爆发潜力的选品机会",
+        "intent_summary": "随机拉取一批近期销量高速增长的潜力爆款候选商品供选品灵感雷达展示",
+    }
+
+
 # (数据源, 能力) → 参数构造函数。字段名和形状都不一样时在这里一次性对齐，业务层不用管。
 _ARG_BUILDERS: Dict[Any, Any] = {
     ("xydc", "market.keyword_trend"): _xydc_trend,
@@ -491,10 +552,50 @@ _ARG_BUILDERS: Dict[Any, Any] = {
     ("xydc", "market.asin_keywords"): _xydc_asin,
     ("xydc", "market.product_detail"): _xydc_asin,
     ("xydc", "market.product_search"): _xydc_products,
+    ("xydc", "radar.potential_products"): _xydc_breakout,
+    ("sorftime", "radar.tiktok_trending"): _sorftime_tiktok,
+    ("sorftime", "radar.temu_trending"): _sorftime_temu,
+    ("sorftime", "radar.walmart_trending"): _sorftime_walmart,
+    ("sorftime", "radar.potential_products"): _sorftime_potential,
     ("sellersprite", "market.keyword_info"): _ss_keyword,
     ("sellersprite", "market.asin_keywords"): _ss_asin,
     ("sellersprite", "market.product_search"): _ss_products,
 }
+
+
+def available_radar_mcp(site: str, include_offline: bool = False) -> List[Dict[str, Any]]:
+    """返回指定国家站点下可调用的雷达第二轨 MCP 能力清单（自动隐藏不支持该国的平台接口）。"""
+    code = str(site or "US").strip().upper()
+    connector_registry._bound()
+    radar_caps = (
+        "radar.potential_products",
+        "radar.tiktok_trending",
+        "radar.temu_trending",
+        "radar.walmart_trending",
+    )
+    out: List[Dict[str, Any]] = []
+    for cap in radar_caps:
+        routes = resolve_routes(cap)
+        supported_cids = [
+            cid for cid in routes
+            if code in RADAR_CONNECTOR_SITES.get((cap, cid), set())
+        ]
+        if not supported_cids:
+            continue
+        online_cids = [
+            cid for cid in supported_cids
+            if _BY_ID.get(cid) and _BY_ID[cid].server_id and connector_registry._enabled(cid)
+        ]
+        if not include_offline and not online_cids:
+            continue
+        out.append({
+            "capability": cap,
+            "label": CAPABILITY_LABELS.get(cap, cap),
+            "connectors": supported_cids if include_offline else online_cids,
+            "online_connectors": online_cids,
+            "online": bool(online_cids),
+        })
+    return out
 
 
 def _adapt_args(conn: "ConnectorDef", capability: str, args: Dict[str, Any]) -> Dict[str, Any]:
@@ -555,6 +656,10 @@ class ConnectorRegistry:
         self._quota_cache: Dict[str, Dict[str, Any]] = {}
 
     # ---------- 绑定与状态 ----------
+
+    def clear_cache(self) -> None:
+        self._tools_cache.clear()
+        self._quota_cache.clear()
 
     def _bound(self) -> List[ConnectorDef]:
         """把连接器定义与当前发现的 MCP 服务器绑定（按 id 特征匹配）。"""
@@ -623,6 +728,12 @@ class ConnectorRegistry:
         self._bound()
         # 顺序：用户设置 > 调用方声明（方法包/引擎）> 内置默认
         routes = resolve_routes(capability, prefer)
+        if capability.startswith("radar."):
+            # 用户偏好也必须满足当前站点限制，每项能力只向一个已启用的来源发请求。
+            site = str(args.get("country") or "US").upper()
+            routes = [cid for cid in routes
+                      if site in RADAR_CONNECTOR_SITES.get((capability, cid), set())
+                      and _BY_ID[cid].server_id and self._enabled(cid)][:1]
         attempts: List[Dict[str, Any]] = []
         if not routes:
             return CapabilityResult(capability, False, error=f"未定义能力: {capability}",
@@ -701,6 +812,16 @@ class ConnectorRegistry:
                 "latency_ms": round((time.perf_counter() - started) * 1000),
                 "missing_tools": sorted({t for t in conn.tools.values() if t not in names}),
             })
+            if connector_id == "1688_scraper" and "ping" in names and conn.transport == "stdio":
+                try:
+                    info = await client.call_tool("ping", {}, timeout=8)
+                    runtime = info.get("runtime") or {}
+                    health["runtime"] = {
+                        "version": info.get("version"), "state": runtime.get("code_state", "unknown"),
+                        "build": runtime.get("code_version"), "current": runtime.get("current_version"),
+                    }
+                except Exception:
+                    health["runtime"] = {"state": "unknown"}
         except Exception as exc:
             health.update({"connected": False, "error": redact(str(exc) or type(exc).__name__)[:300]})
         self._tools_cache[connector_id] = {"at": time.time(), "health": health}

@@ -1,0 +1,6 @@
+id: crowdfunding_gadgets
+name: 海外众筹与极客设计新品 (RSS Skill)
+description: 聚合海外众筹与工业设计新品公开 RSS 动态，挖掘功能微创新与礼品结构灵感（可在 config/local/radar_skills/ 仿照此模板添加更多免费采集源）
+mode: rss
+url: "https://news.google.com/rss/search?q=Kickstarter+OR+Indiegogo+OR+Yankodesign+gadget+organizer+product&hl=en-US&gl=US&ceid=US:en"
+sites: [US, UK, DE, JP, CA, AU]
