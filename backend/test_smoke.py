@@ -1660,6 +1660,9 @@ def _v4_bundled_1688():
     wrappers = [name for name in ("安装1688本地MCP.bat", "安装1688本地MCP.command")
                 if (root / name).is_file()]
     assert wrappers, "缺少 1688 本地 MCP 安装入口（.bat / .command）"
+    for name in wrappers:
+        wtext = (root / name).read_text(encoding="utf-8")
+        assert "--register" not in wtext, f"{name} 不应传递已废弃的 --register 参数"
     server = (root / "1688_mcp/server.py").read_text(encoding="utf-8")
     for needle in ("def search_offers", "def get_offer", "def login_1688", "cached_ok", "_acquire_launch_lock"):
         assert needle in server, needle

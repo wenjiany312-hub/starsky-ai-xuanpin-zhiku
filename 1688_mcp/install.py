@@ -286,6 +286,7 @@ def main(argv: List[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="安装/检查 AI 选品智库内置的 1688 本地抓取 MCP")
     ap.add_argument("--check", action="store_true", help="只检查状态，不安装")
     ap.add_argument("--root", default=str(PROJECT_ROOT), help=argparse.SUPPRESS)
+    ap.add_argument("--register", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--no-register", action="store_true", help="不写入数据源连接器配置")
     ap.add_argument("--skip-chromium", action="store_true", help="跳过 Chromium 检查/下载")
     ap.add_argument("--skip-smoke", action="store_true", help="跳过冒烟测试")

@@ -4,7 +4,7 @@
 
 你只需要给一个产品想法（中文即可）、关键词、产品图或竞品表，它会把「找灵感 → 判断能不能做 → 算清利润 → 查合规/找工厂 → 推新路线」串成一条流水线，最后给你一个**可解释、可追溯、可打印**的选品结论，而不是一堆需要自己猜的数据。
 
-[![Version](https://img.shields.io/badge/version-v4.3.4-2563eb?style=flat-square)](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases)
+[![Version](https://img.shields.io/badge/version-v4.3.5-2563eb?style=flat-square)](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-0f172a?style=flat-square)](#下载)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square)](#你需要准备什么)
 
@@ -105,8 +105,8 @@
 
 | 系统 | 安装包下载 | 校验文件 | 安装方式 |
 |---|---|---|---|
-| **macOS** | **[⬇ 下载 macOS 版（v4.3.4）](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.4/starsky-ai-xuanpin-zhiku-v4.3.4-mac.zip)** | [sha256](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.4/starsky-ai-xuanpin-zhiku-v4.3.4-mac.zip.sha256) | 解压后终端执行 `python3 desktop_launcher.py`；想要桌面图标可再执行 `python3 desktop_launcher.py --make-app --install` |
-| **Windows** | **[⬇ 下载 Windows 版（v4.3.4）](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.4/starsky-ai-xuanpin-zhiku-v4.3.4-windows.zip)** | [sha256](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.4/starsky-ai-xuanpin-zhiku-v4.3.4-windows.zip.sha256) | 解压到简单路径（如 `D:\AI选品智库`），双击 `启动AI选品智库.bat`；可双击 `创建桌面启动快捷方式.bat` |
+| **macOS** | **[⬇ 下载 macOS 版（v4.3.5）](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.5/starsky-ai-xuanpin-zhiku-v4.3.5-mac.zip)** | [sha256](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.5/starsky-ai-xuanpin-zhiku-v4.3.5-mac.zip.sha256) | 解压后终端执行 `python3 desktop_launcher.py`；想要桌面图标可再执行 `python3 desktop_launcher.py --make-app --install` |
+| **Windows** | **[⬇ 下载 Windows 版（v4.3.5）](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.5/starsky-ai-xuanpin-zhiku-v4.3.5-windows.zip)** | [sha256](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.5/starsky-ai-xuanpin-zhiku-v4.3.5-windows.zip.sha256) | 解压到简单路径（如 `D:\AI选品智库`），双击 `启动AI选品智库.bat`；可双击 `创建桌面启动快捷方式.bat` |
 
 > 如果上方按钮提示不存在，说明新版本正在发布中，可到 [Releases 页面](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases) 查看当前可下载版本；官网产品页：[https://starskyai.cc/#selection](https://starskyai.cc/#selection)。
 
@@ -119,8 +119,9 @@
 
 ---
 
-## 当前版本 v4.3.4 亮点
+## 当前版本 v4.3.5 亮点
 
+- **修复 1688 本地安装脚本报错（v4.3.5）**：移除 `安装1688本地MCP.bat` 与 `安装1688本地MCP.command` 中误传的 `--register` 参数，并在 `1688_mcp/install.py` 增加隐藏兼容参数，避免旧脚本继续报错；补充回归检查并验证其余 `.bat` 参数正常。
 - **GitHub 一键更新**：授权页内置「软件更新（GitHub 公开仓）」卡片，自动检查最新版；点「一键更新」从 GitHub Release 下载当前系统安装包，校验 SHA-256 后白名单覆盖程序/界面/内置文档，自动备份旧文件到 `data_storage/update_backup/`，本地记录、密钥、配置与授权全部保留；试用与正式授权均可更新，购买后可长期持续获取后续版本。
 - **问题反馈入口**：产品手册与授权页均标明微信 / 客服 QQ `229003618`，欢迎反馈问题与功能建议。
 - **内置离线产品手册**：安装包随附 `docs/产品使用说明.html`（产品介绍 + 完整配置接入指引 + 常见问题，断网可读），软件左侧「使用说明」页与工作台可直接一键打开。
