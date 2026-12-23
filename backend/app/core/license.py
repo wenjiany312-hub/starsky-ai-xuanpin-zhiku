@@ -6,7 +6,7 @@
   公钥（模数）编在这里，所以买家手上只有公钥，**伪造不出**新授权码；
 - 签名覆盖的是 ``XZ1.<载荷>`` 这段字面量本身，不做 JSON 规范化，改一个字符就失效。
 
-链动小铺售卖的激活卡密（``SSXP-399-XXXX-XXXX-XXXX``）不走离线验签：
+链动小铺售卖的激活卡密（``SSXP-499-XXXX-XXXX-XXXX``）不走离线验签：
 - 软件把卡密 + 本机设备码发给官网 ``/api/v1/license/redeem`` 在线核销；
 - 核销成功后服务器用同一把 RSA 私钥签出绑定本机设备码的 XZ1 授权码，
   软件再按离线码验签保存；之后日常使用仍可完全离线。
@@ -60,6 +60,9 @@ PUBLIC_EXPONENT = 65537
 
 KEY_PREFIX = "XZ1"
 CARD_PREFIX = "SSXP-"
+# 一次性买断不设到期日：沿用 XZ1 载荷的日期字段，用 9999-12-31 表示永久有效。
+LIFETIME_EXPIRY = "9999-12-31"
+_LIFETIME_PLANS = {"lifetime", "buyout", "perpetual"}
 CARD_REDEEM_URL = "https://starskyai.cc/api/v1/license/redeem"
 CARD_REDEEM_TIMEOUT = 20
 
@@ -257,14 +260,18 @@ def _licensed_status(key: str) -> Dict[str, Any]:
                 "reason": f"这个授权码绑定的是另一台电脑（{payload.get('d')}），"
                           f"本机设备码是 {device_code()}。换机请找发码人重新发码"}
     exp = date.fromisoformat(str(payload["e"]))
+    plan = str(payload.get("p") or "pro")
+    if exp == date(9999, 12, 31) or plan.lower() in _LIFETIME_PLANS:
+        return {"state": "licensed", "plan": plan, "licensee": str(payload.get("n") or ""),
+                "expires_on": None, "days_left": None, "lifetime": True, "reason": ""}
     days_left = (exp - _today()).days
     if days_left < 0:
         return {"state": "expired", "plan": payload.get("p"), "licensee": payload.get("n"),
-                "expires_on": exp.isoformat(), "days_left": 0,
+                "expires_on": exp.isoformat(), "days_left": 0, "lifetime": False,
                 "reason": f"授权已于 {exp.isoformat()} 到期"}
-    return {"state": "licensed", "plan": str(payload.get("p") or "pro"),
+    return {"state": "licensed", "plan": plan,
             "licensee": str(payload.get("n") or ""), "expires_on": exp.isoformat(),
-            "days_left": days_left, "reason": ""}
+            "days_left": days_left, "lifetime": False, "reason": ""}
 
 
 # ---------------- 试用状态：签名 + 多点存储 ----------------
@@ -572,7 +579,7 @@ def status() -> Dict[str, Any]:
     """给接口和前端看的完整状态；这个函数本身永远不抛错。"""
     out: Dict[str, Any] = {
         "state": "trial", "can_run": True, "can_export": False, "can_edit": False,
-        "plan": None, "licensee": None, "expires_on": None, "days_left": None, "reason": "",
+        "plan": None, "licensee": None, "expires_on": None, "days_left": None, "lifetime": False, "reason": "",
         "device": device_code(), "checked_at": _now_iso(),
         "trial": None, "licensed_key_tail": None,
     }
@@ -751,11 +758,13 @@ def redeem_card_key(card_key: str) -> str:
 
 def _save_license_key(key: str, payload: Dict[str, Any], exp: date) -> Dict[str, Any]:
     from app.core.jsonio import write_json
+    lifetime = exp == date(9999, 12, 31) or str(payload.get("p") or "").lower() in _LIFETIME_PLANS
     write_json(_license_file(), {
         "key": key,
         "activated_at": _now_iso(),
         "licensee": str(payload.get("n") or ""),
-        "expires_on": exp.isoformat(),
+        "expires_on": None if lifetime else exp.isoformat(),
+        "lifetime": lifetime,
     }, private=True)
     return status()
 
@@ -782,12 +791,14 @@ def activate(text: str) -> Dict[str, Any]:
                     f"{device_code()}。请把本机设备码发给发码人换一个码。"),
         )
     exp = date.fromisoformat(str(payload["e"]))
-    if (exp - _today()).days < 0:
+    is_lifetime = exp == date(9999, 12, 31) or str(payload.get("p") or "").lower() in _LIFETIME_PLANS
+    if not is_lifetime and (exp - _today()).days < 0:
         raise HTTPException(status_code=400,
                             detail=f"这个授权码已于 {exp.isoformat()} 到期，请找发码人续期")
     key = re.sub(r"\s+", "", key or "")
     with _STATE_LOCK:
-        logger.info("授权已激活：%s（到期 %s）", payload.get("n") or "未署名", exp.isoformat())
+        logger.info("授权已激活：%s（%s）", payload.get("n") or "未署名",
+                    "一次性买断 · 永久有效" if is_lifetime else f"到期 {exp.isoformat()}")
         return _save_license_key(key, payload, exp)
 
 

@@ -318,6 +318,15 @@ def _license_permissions():
             assert client.get("/api/v1/workflows/tasks/NOPE/view/verdict.json").status_code == 404
             assert client.get("/api/v1/workflows/tasks").status_code == 200
 
+            # 一次性买断码（e=9999-12-31）：永久有效、无到期天数，解锁下载/导出/编辑
+            lifetime_payload = {"v": 1, "p": "lifetime", "n": "买断客户", "e": "9999-12-31",
+                                "d": lic.device_code(), "i": lic._today().isoformat()}
+            with patch.object(lic, "_read_license", return_value="XZ1.fake.signature"), \
+                 patch.object(lic, "decode_key", return_value=(lifetime_payload, "")):
+                lt = lic.status()
+            assert lt["state"] == "licensed" and lt["lifetime"] is True and lt["can_export"] and lt["can_edit"], lt
+            assert lt["expires_on"] is None and lt["days_left"] is None, lt
+
             # 模拟已授权：应通过权限检查（随后因为任务不存在给 404 / 配置 200）
             fake_status = {**st, "state": "licensed", "can_run": True, "can_export": True, "can_edit": True}
             with patch.object(lic, "status", return_value=fake_status):
@@ -355,7 +364,7 @@ def _card_redeem_errors():
     # 明确的 JSON 403：保留服务器原因
     with patch.object(lic.urllib.request, "urlopen", side_effect=make_http_error(403, '{"detail":"卡密无效"}', "application/json")):
         try:
-            lic.redeem_card_key("SSXP-399-AAAA-BBBB-CCCC")
+            lic.redeem_card_key("SSXP-499-AAAA-BBBB-CCCC")
             raise AssertionError("403 没有抛错")
         except HTTPException as exc:
             assert exc.status_code == 403 and "卡密无效" in str(exc.detail), exc.detail
@@ -363,7 +372,7 @@ def _card_redeem_errors():
     # Cloudflare 人机验证 HTML 403：不能提示卡密无效，应给出人工发码兜底
     with patch.object(lic.urllib.request, "urlopen", side_effect=make_http_error(403, "<!DOCTYPE html><title>Just a moment...</title>", "text/html")):
         try:
-            lic.redeem_card_key("SSXP-399-AAAA-BBBB-CCCC")
+            lic.redeem_card_key("SSXP-499-AAAA-BBBB-CCCC")
             raise AssertionError("HTML 403 没有抛错")
         except HTTPException as exc:
             assert exc.status_code == 503 and "安全验证" in str(exc.detail) and "229003618" in str(exc.detail), exc.detail
@@ -371,7 +380,7 @@ def _card_redeem_errors():
     # 网络断线：同样不丢卡密，提示人工兜底
     with patch.object(lic.urllib.request, "urlopen", side_effect=TimeoutError("timeout")):
         try:
-            lic.redeem_card_key("SSXP-399-AAAA-BBBB-CCCC")
+            lic.redeem_card_key("SSXP-499-AAAA-BBBB-CCCC")
             raise AssertionError("网络失败没有抛错")
         except HTTPException as exc:
             assert exc.status_code == 503 and "229003618" in str(exc.detail), exc.detail
@@ -412,11 +421,21 @@ def _license_issue_roundtrip():
             lic.require_licensed("下载报告")    # 已授权不抛错
             assert lic.deactivate()["state"] != "licensed"
 
+            # 一次性买断码：--until 9999-12-31 签出的码激活后永久有效
+            out_lt = Path(d) / "k_lt.txt"
+            subprocess.run([sys.executable, "-I", str(tool), "issue", "--name", "买断自检", "--until", "9999-12-31",
+                            "--device", lic.device_code(), "--out", str(out_lt)], cwd=str(root), check=True,
+                           capture_output=True, text=True)
+            st_lt = lic.activate(out_lt.read_text(encoding="utf-8").strip())
+            assert st_lt["state"] == "licensed" and st_lt["lifetime"] is True and st_lt["can_export"], st_lt
+            assert st_lt["expires_on"] is None and st_lt["days_left"] is None, st_lt
+            assert lic.deactivate()["state"] != "licensed"
+
             # 模拟链动小铺卡密：前缀走在线核销换回 XZ1，再按离线码激活
             with patch.object(lic, "redeem_card_key", return_value=key) as redeem:
-                st2 = lic.activate("SSXP-399-AAAA-BBBB-CCCC")
+                st2 = lic.activate("SSXP-499-AAAA-BBBB-CCCC")
                 assert st2["state"] == "licensed", st2
-                assert redeem.call_count == 1 and redeem.call_args.args[0] == "SSXP-399-AAAA-BBBB-CCCC"
+                assert redeem.call_count == 1 and redeem.call_args.args[0] == "SSXP-499-AAAA-BBBB-CCCC"
             assert lic.deactivate()["state"] != "licensed"
 
             # 绑到别的设备的码，本机激活必须报错
