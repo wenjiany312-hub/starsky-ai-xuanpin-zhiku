@@ -171,7 +171,7 @@
   <div class="wrap">
     <div class="hero-top">
       <span class="badge">AI 选品智库 · 产品手册</span>
-      <span class="muted" style="color:#b9cce8">版本 v4.3.3 · 本地运行 · 离线可用</span>
+      <span class="muted" style="color:#b9cce8">版本 v4.3.4 · 本地运行 · 离线可用</span>
     </div>
     <h1>产品使用说明 &amp; 配置接入指引</h1>
     <p>从安装、激活到接入模型与数据源，再到跑出第一份可追溯的选品报告——这份手册随安装包内置，断网也能打开查看。按左侧目录直接跳到需要的章节。</p>
@@ -201,8 +201,9 @@
       <a class="sub" href="#setup-1688">4.3 1688 本地数据源</a>
       <a href="#workflow">5. 选品使用流程</a>
       <a href="#data">6. 数据、隐私与升级</a>
+      <a class="sub" href="#update-online">6.1 在线一键更新</a>
       <a href="#faq">7. 常见问题排查</a>
-      <a href="#support">8. 售后与支持</a>
+      <a href="#support">8. 问题反馈与售后支持</a>
     </aside>
 
     <div>
@@ -464,10 +465,23 @@
         </table>
         <p>以上目录都不在发布包内，也不会被覆盖升级删除。模型密钥、数据源凭据和选品记录都只保存在本机，不上传作者服务器；只有用链动小铺卡密首次激活 / 重新绑定设备时，会联网把卡密 + 本机设备码发给官网核销一次。</p>
 
-        <h3>覆盖升级</h3>
+        <h3 id="update-online">6.1 在线一键更新（GitHub）</h3>
+        <p>软件左侧「<b>授权</b>」页内置「<b>软件更新（GitHub 公开仓）</b>」卡片，试用版与正式授权版都可以一键检查并拉取最新版（正式购买后可长期持续获取后续版本更新）：</p>
+        <ol class="steps">
+          <li>打开左侧「<b>授权</b>」页，页面会自动检查 GitHub 公开仓最新版本，也可以手动点「<b>检查更新</b>」；</li>
+          <li>如果发现新版本，会显示最新版本号与「<b>一键更新到 vX.Y.Z</b>」按钮，点击确认后自动从 GitHub Release 下载当前系统（macOS / Windows）的安装包；</li>
+          <li>软件会自动校验安装包 <code>.sha256</code>，并只替换程序、前端界面、内置文档等白名单文件；<b>不会改动</b> <code>data_storage/</code>、<code>config/local/</code>、<code>method_packs/user/</code>、<code>backend/.venv/</code> 以及本机授权与试用状态；</li>
+          <li>被替换的旧文件会自动备份到 <code>data_storage/update_backup/from-v旧版_to-v新版_时间/</code>；</li>
+          <li>更新完成后点「<b>刷新页面</b>」；如果页面行为不一致或仍显示旧版本，请关闭软件后重新打开（Windows 重新双击桌面快捷方式 / macOS 重新打开应用）。</li>
+        </ol>
+        <div class="callout">
+          更新需要联网访问 GitHub；如果当前网络连不上 GitHub，卡片会提示「暂未连上 GitHub 更新源」，可以稍后重试，或点卡片里的「<b>GitHub Releases</b>」打开网页手动下载最新安装包。更新不会重置 14 天 / 30 次试用次数；授权码绑定设备与有效期，不绑定版本。
+        </div>
+
+        <h3>6.2 手动覆盖升级</h3>
         <ol class="steps">
           <li>先停止软件服务（Windows 双击 <code>停止AI选品智库.bat</code>；macOS 可执行 <code>python3 desktop_launcher.py --stop</code> 或关闭对应终端进程）；</li>
-          <li>下载新版安装包，解压覆盖程序目录；<b>保留</b> <code>data_storage/</code>、<code>config/local/</code>、<code>method_packs/user/</code>；</li>
+          <li>从官网或 GitHub Releases 下载新版安装包，解压覆盖程序目录；<b>保留</b> <code>data_storage/</code>、<code>config/local/</code>、<code>method_packs/user/</code>；</li>
           <li>重新启动即可。授权码绑定设备与有效期，不绑定版本，正常覆盖升级不需要重新激活；升级前建议备份以上数据目录。</li>
         </ol>
       </section>
@@ -517,11 +531,14 @@
       </section>
 
       <section class="card" id="support">
-        <h2>8. 售后与支持</h2>
+        <h2>8. 问题反馈与售后支持</h2>
+        <div class="callout good">
+          <b>有问题、想反馈？</b>使用过程中如果遇到安装启动、激活授权、模型 / 数据源配置、选品运行、报告下载或更新失败等问题，或者对功能有建议，欢迎通过 <b>微信 / 客服 QQ：229003618</b> 联系作者反馈。反馈时尽量附上：软件版本（授权页可见）、操作系统、问题现象或报错截图、相关日志（<code>data_storage/logs/</code> 或终端报错），方便快速定位处理。
+        </div>
         <ul>
           <li><b>官网产品页 / 下载：</b><a href="https://starskyai.cc/#selection" target="_blank" rel="noopener">https://starskyai.cc/#selection</a></li>
           <li><b>GitHub 公开仓 Releases：</b><a href="https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases" target="_blank" rel="noopener">github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases</a></li>
-          <li><b>微信 / 客服 QQ：</b><b>229003618</b>（激活异常、换绑、配置排查）</li>
+          <li><b>微信 / 客服 QQ：</b><b>229003618</b>（激活异常、换绑、配置排查、问题反馈与功能建议）</li>
           <li><b>随包附带的其他文档：</b><code>docs/安装与使用.md</code>、<code>docs/配置指引.md</code>、<code>docs/方法论包规范.md</code>、<code>docs/更新日志.md</code></li>
         </ul>
         <div class="callout good">
@@ -533,7 +550,7 @@
 </main>
 
 <footer class="doc-footer">
-  <div>AI 选品智库 · 产品使用说明 &amp; 配置接入指引 · v4.3.3 · 本文档随安装包内置，离线可读。</div>
+  <div>AI 选品智库 · 产品使用说明 &amp; 配置接入指引 · v4.3.4 · 本文档随安装包内置，离线可读。</div>
 </footer>
 </body>
 </html>

@@ -143,7 +143,8 @@ def _routes():
     from main import app
     paths = set(app.openapi().get("paths", {}))
     for need in ("/api/v1/workflows/execute", "/api/v1/method-packs/generate", "/api/v1/system/preflight",
-                 "/api/v1/license/status", "/api/v1/license/activate"):
+                 "/api/v1/license/status", "/api/v1/license/activate",
+                 "/api/v1/system/update/check", "/api/v1/system/update/apply"):
         assert need in paths, f"缺少接口 {need}"
 
 
@@ -347,6 +348,86 @@ def _license_permissions():
                     assert exc.status_code == 402 and "有效授权" in str(exc.detail), exc.detail
         finally:
             lic._STATE_ROOT_OVERRIDE = old
+
+
+@check("GitHub 一键更新：检查版本、SHA-256 校验、白名单覆盖、备份与本地数据/授权保留")
+def _updater_roundtrip():
+    import hashlib
+    import io
+    import zipfile
+    from unittest.mock import patch
+    from app.core import updater
+
+    res = updater.check_update(lambda: ("v9.9.9", "9.9.9", "https://github.com/x/y/releases/tag/v9.9.9"))
+    assert res["has_update"] and res["status"] == "update_available" and res["latest_version"] == "9.9.9", res
+
+    def _offline():
+        raise RuntimeError("offline")
+    off = updater.check_update(_offline)
+    assert off["status"] == "offline" and not off["has_update"], off
+
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        (root / "data_storage").mkdir()
+        (root / "data_storage/keep.txt").write_text("keep", encoding="utf-8")
+        (root / "config/local").mkdir(parents=True)
+        (root / "config/local/secret.json").write_text('{"api_key":"secret"}', encoding="utf-8")
+        (root / "method_packs/user").mkdir(parents=True)
+        (root / "method_packs/user/mine.yaml").write_text("mine", encoding="utf-8")
+        (root / "backend/app").mkdir(parents=True)
+        (root / "backend/app/old.txt").write_text("old", encoding="utf-8")
+        (root / "frontend/dist").mkdir(parents=True)
+        (root / "frontend/dist/index.html").write_text("old", encoding="utf-8")
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("AI选品智库/backend/app/core/config.py", 'APP_VERSION: str = "9.9.9"\n')
+            zf.writestr("AI选品智库/frontend/dist/index.html", "<html>new</html>")
+            zf.writestr("AI选品智库/backend/app/core/updater.py", "# new updater\n")
+            zf.writestr("AI选品智库/data_storage/hacked.txt", "no")
+            zf.writestr("AI选品智库/config/local/evil.json", "no")
+            zf.writestr("AI选品智库/../evil.txt", "no")
+            zf.writestr("AI选品智库/method_packs/user/evil.yaml", "no")
+            zf.writestr("AI选品智库/backend/.venv/lib/x.py", "no")
+        zip_bytes = buf.getvalue()
+        sha = hashlib.sha256(zip_bytes).hexdigest()
+
+        try:
+            updater._apply_zip_bytes(zip_bytes, "0" * 64, "9.9.9", base_dir=root, current_version="4.3.4")
+            raise AssertionError("SHA-256 不对还能更新")
+        except updater.UpdateError as exc:
+            assert "SHA-256" in str(exc), exc
+        assert not (root / "backend/app/core/config.py").exists()
+
+        out = updater._apply_zip_bytes(zip_bytes, f"{sha}  package.zip\n", "9.9.9",
+                                       base_dir=root, current_version="4.3.4")
+        assert out["updated_files"] == 3 and out["backup_dir"], out
+        assert '9.9.9' in (root / "backend/app/core/config.py").read_text(encoding="utf-8")
+        assert "new" in (root / "frontend/dist/index.html").read_text(encoding="utf-8")
+        assert (root / "data_storage/keep.txt").read_text(encoding="utf-8") == "keep"
+        assert (root / "config/local/secret.json").read_text(encoding="utf-8") == '{"api_key":"secret"}'
+        assert (root / "method_packs/user/mine.yaml").read_text(encoding="utf-8") == "mine"
+        for forbidden in ("data_storage/hacked.txt", "config/local/evil.json",
+                          "method_packs/user/evil.yaml", "backend/.venv/lib/x.py"):
+            assert not (root / forbidden).exists(), f"更新触碰了受保护路径：{forbidden}"
+        assert not (Path(d).parent / "evil.txt").exists(), "更新包发生路径穿越"
+        backup = Path(out["backup_dir"])
+        assert (backup / "frontend/dist/index.html").read_text(encoding="utf-8") == "old"
+        assert (backup / "manifest.json").is_file()
+
+        with patch.object(updater, "check_update", return_value={
+                "current_version": "4.3.4", "latest_version": "9.9.9", "has_update": True,
+                "status": "update_available", "latest_tag": "v9.9.9",
+                "release_url": "https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/tag/v9.9.9"}), \
+             patch.object(updater, "_asset_platform", return_value="windows"):
+            urls = []
+            def _download(url):
+                urls.append(url)
+                return sha.encode("utf-8") if url.endswith(".sha256") else zip_bytes
+            res2 = updater.apply_update(base_dir=root, downloader=_download)
+            assert res2["updated"] and res2["updated_to"] == "9.9.9" and res2["restart_required"], res2
+            assert urls[0].endswith("starsky-ai-xuanpin-zhiku-v9.9.9-windows.zip.sha256"), urls
+            assert urls[1].endswith("starsky-ai-xuanpin-zhiku-v9.9.9-windows.zip"), urls
 
 
 @check("内置离线 HTML 产品手册与 /manual 路由：安装包携带且关键配置章节齐全")

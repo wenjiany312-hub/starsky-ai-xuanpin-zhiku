@@ -9,12 +9,13 @@ import os
 import time
 from typing import Any, Dict, List
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
 from app.core.config import settings
 from app.core.connectors import connector_registry
 from app.core.llm_gateway import llm_gateway
 from app.core.redact import redact
+from app.core import updater
 
 router = APIRouter(prefix="/system", tags=["系统"])
 
@@ -22,6 +23,21 @@ router = APIRouter(prefix="/system", tags=["系统"])
 @router.get("/instance", summary="本机后端身份（启动器用来确认 8006 上确实是本安装目录的后端）")
 async def instance_identity():
     return {"app": "aixp", "backend_dir": str((settings.BASE_DIR / "backend").resolve()), "pid": os.getpid()}
+
+
+@router.get("/update/check", summary="检查 GitHub 公开仓最新 Release（不修改任何本地文件）")
+def update_check():
+    return updater.check_update()
+
+
+@router.post("/update/apply", summary="从 GitHub 拉取并校验更新包，白名单覆盖程序文件（保留本地数据/密钥/授权）")
+def update_apply():
+    try:
+        return updater.apply_update()
+    except updater.UpdateError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=f"更新失败：{type(exc).__name__}: {str(exc)[:160]}") from exc
 
 # 一次完整选品需要的数据，按「能力组」而不是按某个牌子要求：有其一即可
 _GROUPS: List[Dict[str, Any]] = [
