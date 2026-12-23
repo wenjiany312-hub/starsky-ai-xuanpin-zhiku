@@ -700,19 +700,27 @@ def redeem_card_key(card_key: str) -> str:
     req = urllib.request.Request(
         CARD_REDEEM_URL, data=payload, method="POST",
         headers={"Content-Type": "application/json; charset=utf-8",
+                 "Accept": "application/json",
                  "User-Agent": "AIXuanPinZhiKu/selection-lab"},
     )
     try:
         with urllib.request.urlopen(req, timeout=CARD_REDEEM_TIMEOUT) as res:
             body = json.loads(res.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        detail = ""
+        raw = ""
         try:
             raw = exc.read().decode("utf-8", errors="replace")
+        except Exception:  # noqa: BLE001
+            raw = ""
+        detail = ""
+        try:
             parsed = json.loads(raw)
-            detail = str(parsed.get("detail") or raw)
+            if isinstance(parsed, dict):
+                detail = str(parsed.get("detail") or "")
         except Exception:  # noqa: BLE001
             detail = ""
+        head = raw[:2000].lower()
+        is_challenge_page = head.lstrip().startswith("<!doctype") or "<html" in head or "just a moment" in head
         if exc.code == 503:
             # 官网核销未启用/维护中：给出人工发码兜底，不把卡密丢掉。
             raise HTTPException(
@@ -720,10 +728,14 @@ def redeem_card_key(card_key: str) -> str:
                 detail=(detail or "授权服务器暂时不可用") +
                        f" 也可以把卡密和本机设备码 {device_code()} 发给作者微信/QQ 229003618 人工发码。",
             ) from exc
-        if 400 <= exc.code < 500:
-            raise HTTPException(status_code=exc.code, detail=detail or "卡密核销失败，请核对输入") from exc
-        raise HTTPException(status_code=502,
-                            detail=f"授权服务器返回异常（HTTP {exc.code}），请稍后重试或联系作者。") from exc
+        if 400 <= exc.code < 500 and detail and not is_challenge_page:
+            raise HTTPException(status_code=exc.code, detail=detail) from exc
+        # 403/429 可能是 Cloudflare 人机验证网页而不是卡密错误，不能误报成「卡密无效」。
+        raise HTTPException(
+            status_code=503,
+            detail=(f"授权服务器暂时不可用或触发了网页安全验证（HTTP {exc.code}），请稍后重试；"
+                    f"也可以把卡密和本机设备码 {device_code()} 发给作者微信/QQ 229003618 人工发码。"),
+        ) from exc
     except Exception as exc:  # noqa: BLE001  网络/超时/JSON 错误
         raise HTTPException(
             status_code=503,

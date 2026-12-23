@@ -340,6 +340,43 @@ def _license_permissions():
             lic._STATE_ROOT_OVERRIDE = old
 
 
+@check("卡密核销失败处理：Cloudflare 验证网页不误报成卡密无效，保留人工发码兜底")
+def _card_redeem_errors():
+    import io
+    import urllib.error
+    from unittest.mock import patch
+    from fastapi import HTTPException
+    from app.core import license as lic
+
+    def make_http_error(code, body, content_type="application/json"):
+        return urllib.error.HTTPError(lic.CARD_REDEEM_URL, code, "err", {"Content-Type": content_type},
+                                      io.BytesIO(body.encode("utf-8")))
+
+    # 明确的 JSON 403：保留服务器原因
+    with patch.object(lic.urllib.request, "urlopen", side_effect=make_http_error(403, '{"detail":"卡密无效"}', "application/json")):
+        try:
+            lic.redeem_card_key("SSXP-399-AAAA-BBBB-CCCC")
+            raise AssertionError("403 没有抛错")
+        except HTTPException as exc:
+            assert exc.status_code == 403 and "卡密无效" in str(exc.detail), exc.detail
+
+    # Cloudflare 人机验证 HTML 403：不能提示卡密无效，应给出人工发码兜底
+    with patch.object(lic.urllib.request, "urlopen", side_effect=make_http_error(403, "<!DOCTYPE html><title>Just a moment...</title>", "text/html")):
+        try:
+            lic.redeem_card_key("SSXP-399-AAAA-BBBB-CCCC")
+            raise AssertionError("HTML 403 没有抛错")
+        except HTTPException as exc:
+            assert exc.status_code == 503 and "安全验证" in str(exc.detail) and "229003618" in str(exc.detail), exc.detail
+
+    # 网络断线：同样不丢卡密，提示人工兜底
+    with patch.object(lic.urllib.request, "urlopen", side_effect=TimeoutError("timeout")):
+        try:
+            lic.redeem_card_key("SSXP-399-AAAA-BBBB-CCCC")
+            raise AssertionError("网络失败没有抛错")
+        except HTTPException as exc:
+            assert exc.status_code == 503 and "229003618" in str(exc.detail), exc.detail
+
+
 @check("发码工具签出的码能验签、能激活、能拒掉别的设备（仅发行方机器）")
 def _license_issue_roundtrip():
     import os
