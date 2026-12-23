@@ -120,6 +120,18 @@ frontend_dist = settings.BASE_DIR / "frontend" / "dist"
 if frontend_dist.exists():
     app.mount("/assets", StaticFiles(directory=str(frontend_dist / "assets")), name="assets")
 
+
+@app.get("/manual", include_in_schema=False)
+@app.get("/manual/", include_in_schema=False)
+async def serve_manual():
+    """随安装包内置的离线 HTML 产品使用说明 & 配置接入指引。"""
+    manual = settings.BASE_DIR / "docs" / "产品使用说明.html"
+    if not manual.is_file():
+        return JSONResponse(status_code=404, content={"detail": "未找到内置产品使用说明（docs/产品使用说明.html）"})
+    return FileResponse(manual, media_type="text/html; charset=utf-8",
+                        headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
 @app.get("/{full_path:path}", include_in_schema=False)
 async def serve_spa(full_path: str):
     if full_path == "dashboard":

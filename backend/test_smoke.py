@@ -349,6 +349,22 @@ def _license_permissions():
             lic._STATE_ROOT_OVERRIDE = old
 
 
+@check("内置离线 HTML 产品手册与 /manual 路由：安装包携带且关键配置章节齐全")
+def _bundled_manual():
+    from fastapi.testclient import TestClient
+    from main import app
+    root = Path(__file__).resolve().parents[1]
+    manual = root / "docs" / "产品使用说明.html"
+    assert manual.is_file(), "缺少 docs/产品使用说明.html"
+    html = manual.read_text(encoding="utf-8")
+    for needle in ("产品使用说明", "配置接入指引", "MagPie", "SIF", "西柚", "1688", "¥499", "90 天", "14 天", "100 次"):
+        assert needle in html, f"产品手册缺少关键内容：{needle}"
+    client = TestClient(app)
+    res = client.get("/manual")
+    assert res.status_code == 200 and "text/html" in res.headers.get("content-type", ""), res.status_code
+    assert "AI 选品智库" in res.text and "配置接入指引" in res.text
+
+
 @check("卡密核销失败处理：Cloudflare 验证网页不误报成卡密无效，保留人工发码兜底")
 def _card_redeem_errors():
     import io

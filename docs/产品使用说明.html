@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 选品智库 · 产品使用说明 &amp; 配置接入指引</title>
+<style>
+  :root {
+    --ink: #172033;
+    --muted: #5b677a;
+    --line: #e4e9f2;
+    --paper: #f5f7fb;
+    --card: #ffffff;
+    --brand: #1f5fd6;
+    --brand-soft: #eef4ff;
+    --go: #0d8a5f;
+    --go-soft: #eaf8f2;
+    --warn: #9a6410;
+    --warn-soft: #fff6e5;
+    --bad: #b83b3b;
+    --bad-soft: #fff0f0;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.75;
+  }
+  a { color: var(--brand); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9em;
+    background: #eef1f6;
+    border: 1px solid #e1e6ef;
+    border-radius: 5px;
+    padding: 1px 5px;
+    word-break: break-word;
+  }
+  pre {
+    margin: 10px 0;
+    padding: 12px 14px;
+    background: #101827;
+    color: #e6edf7;
+    border-radius: 10px;
+    overflow-x: auto;
+    font-size: 12.5px;
+    line-height: 1.65;
+  }
+  pre code { background: transparent; border: 0; padding: 0; color: inherit; }
+  header.hero {
+    background: linear-gradient(135deg, #0f1b33 0%, #14284e 55%, #0f3558 100%);
+    color: #fff;
+    padding: 34px 22px 30px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  .hero-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(255,255,255,.12);
+    border: 1px solid rgba(255,255,255,.22);
+    color: #cfe2ff;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  h1 { margin: 16px 0 8px; font-size: 29px; line-height: 1.25; letter-spacing: -.01em; }
+  .hero p { margin: 0; max-width: 760px; color: #c7d5ea; font-size: 14px; }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 16px; font-size: 12px; color: #b8c9e3; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    border-radius: 9px; padding: 8px 14px; font-size: 13px; font-weight: 600;
+    background: #fff; color: #10203b;
+  }
+  .btn.ghost { background: rgba(255,255,255,.1); color: #dbe7fb; border: 1px solid rgba(255,255,255,.25); }
+  .btn:hover { text-decoration: none; }
+  main { padding: 20px 16px 56px; }
+  .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 22px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } .toc { position: static !important; } }
+  .toc {
+    position: sticky; top: 16px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 14px 12px;
+    font-size: 13px;
+  }
+  .toc-title { font-size: 11px; font-weight: 700; letter-spacing: .1em; color: var(--muted); padding: 0 6px 8px; text-transform: uppercase; }
+  .toc a { display: block; padding: 6px 8px; border-radius: 7px; color: #3d4a60; }
+  .toc a:hover { background: var(--brand-soft); color: var(--brand); text-decoration: none; }
+  .toc .sub { padding-left: 20px; font-size: 12px; color: #6a7689; }
+  section.card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 24px 26px;
+    margin-bottom: 18px;
+    box-shadow: 0 1px 2px rgba(15, 35, 70, .03);
+    scroll-margin-top: 16px;
+  }
+  @media (max-width: 560px) { section.card { padding: 18px 16px; } }
+  h2 { margin: 0 0 12px; font-size: 21px; line-height: 1.35; letter-spacing: -.01em; }
+  h3 { margin: 22px 0 8px; font-size: 16.5px; line-height: 1.4; }
+  h4 { margin: 16px 0 6px; font-size: 14px; }
+  p { margin: 8px 0; color: #2e3a4f; }
+  ul, ol { margin: 8px 0; padding-left: 22px; }
+  li { margin: 4px 0; color: #2e3a4f; }
+  .lead { font-size: 15.5px; color: #24324a; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .grid { display: grid; gap: 12px; }
+  .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 760px) { .grid.two, .grid.three { grid-template-columns: 1fr; } }
+  .tile {
+    border: 1px solid var(--line); border-radius: 12px; padding: 14px 15px; background: #fbfcfe;
+  }
+  .tile h4 { margin: 0 0 4px; font-size: 14.5px; }
+  .tile p { margin: 0; font-size: 13px; color: #4a566b; }
+  .callout {
+    border-radius: 12px; padding: 13px 15px; margin: 14px 0; border: 1px solid #d9e6ff; background: var(--brand-soft);
+    font-size: 13.5px;
+  }
+  .callout.good { border-color: #c6e9d9; background: var(--go-soft); }
+  .callout.warn { border-color: #f2dfb2; background: var(--warn-soft); }
+  .callout.bad { border-color: #f0c9c9; background: var(--bad-soft); }
+  .callout b { color: inherit; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+  th, td { border: 1px solid var(--line); padding: 9px 10px; text-align: left; vertical-align: top; }
+  th { background: #f2f5fa; color: #2a3850; font-weight: 700; }
+  td.ok { color: var(--go); font-weight: 600; }
+  td.no { color: var(--bad); font-weight: 600; }
+  .steps { counter-reset: step; list-style: none; padding-left: 0; }
+  .steps > li { counter-increment: step; position: relative; padding-left: 38px; margin: 10px 0; }
+  .steps > li::before {
+    content: counter(step); position: absolute; left: 0; top: 2px; width: 24px; height: 24px;
+    border-radius: 50%; background: var(--brand); color: #fff; font-size: 12px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+  }
+  details {
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 13px; margin: 8px 0; background: #fbfcfe;
+  }
+  details summary { cursor: pointer; font-weight: 700; color: #24324a; font-size: 14px; }
+  details p, details ul { font-size: 13.5px; }
+  .pill {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+    background: var(--brand-soft); color: var(--brand); margin-right: 4px;
+  }
+  .pill.good { background: var(--go-soft); color: var(--go); }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  footer.doc-footer {
+    max-width: 1080px; margin: 0 auto; padding: 0 16px 40px; color: var(--muted); font-size: 12.5px;
+  }
+  @media print {
+    body { background: #fff; font-size: 12px; }
+    header.hero { background: #fff; color: #111; border-bottom: 2px solid #222; padding: 16px 0; }
+    header.hero p, .hero-meta { color: #333; }
+    .hero-actions, .toc { display: none; }
+    .layout { display: block; }
+    main { padding: 0; }
+    section.card { border: 0; box-shadow: none; padding: 10px 0; break-inside: avoid; }
+    pre { background: #f4f4f4; color: #111; border: 1px solid #ddd; }
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-top">
+      <span class="badge">AI 选品智库 · 产品手册</span>
+      <span class="muted" style="color:#b9cce8">版本 v4.3.2 · 本地运行 · 离线可用</span>
+    </div>
+    <h1>产品使用说明 &amp; 配置接入指引</h1>
+    <p>从安装、激活到接入模型与数据源，再到跑出第一份可追溯的选品报告——这份手册随安装包内置，断网也能打开查看。按左侧目录直接跳到需要的章节。</p>
+    <div class="hero-meta">
+      <span>正式授权：¥499 一次性买断 · 最多 2 台电脑</span>
+      <span>免费试用：14 天 / 100 次运行（先到为准）</span>
+      <span>系统：macOS / Windows</span>
+    </div>
+    <div class="hero-actions">
+      <a class="btn" href="https://starskyai.cc/#selection" target="_blank" rel="noopener">打开官网产品页</a>
+      <a class="btn ghost" href="#setup">直达配置接入指引</a>
+      <a class="btn ghost" href="#faq">常见问题排查</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="layout">
+    <aside class="toc" aria-label="目录">
+      <div class="toc-title">目录</div>
+      <a href="#intro">1. 产品介绍</a>
+      <a href="#install">2. 安装与启动</a>
+      <a href="#license">3. 试用与正式授权</a>
+      <a href="#setup">4. 配置接入指引</a>
+      <a class="sub" href="#setup-model">4.1 模型接入</a>
+      <a class="sub" href="#setup-data">4.2 数据源 MCP</a>
+      <a class="sub" href="#setup-1688">4.3 1688 本地数据源</a>
+      <a href="#workflow">5. 选品使用流程</a>
+      <a href="#data">6. 数据、隐私与升级</a>
+      <a href="#faq">7. 常见问题排查</a>
+      <a href="#support">8. 售后与支持</a>
+    </aside>
+
+    <div>
+      <section class="card" id="intro">
+        <h2>1. 产品介绍</h2>
+        <p class="lead"><b>AI 选品智库</b> 是给亚马逊跨境卖家的本地 AI 选品研判工作台：输入一个产品想法（中文即可）、关键词、产品图或竞品表，它会把「找灵感 → 判断能不能做 → 算清利润 → 查合规 / 找工厂 → 推新路线」串成一条流水线，最终输出一份<b>可解释、可追溯、可打印</b>的选品结论。</p>
+        <div class="grid three" style="margin-top:14px">
+          <div class="tile">
+            <h4>规则算结论，AI 写解读</h4>
+            <p>五维评分、R01–R16 规则、六道门风控由本地规则引擎计算；模型只负责翻译、归纳与解读，换模型不会改变结论。</p>
+          </div>
+          <div class="tile">
+            <h4>证据账本，拒绝编数</h4>
+            <p>每个关键数字都能追到数据源、接口、取数与时间；拿不到的数据明确标成缺口，并自动降低置信度。</p>
+          </div>
+          <div class="tile">
+            <h4>本地优先，密钥不外传</h4>
+            <p>模型密钥、数据源凭据、选品记录与报告都保存在你自己的电脑本地，不上传作者服务器。</p>
+          </div>
+        </div>
+
+        <h3>核心功能地图</h3>
+        <table>
+          <thead><tr><th style="width:150px">模块</th><th>能帮你做什么</th></tr></thead>
+          <tbody>
+            <tr><td><b>灵感雷达</b></td><td>按 US / UK / DE / JP / CA / AU 站点聚合 20+ 公开平台与热榜线索，可叠加已接入的 MCP 数据源；一键送入选品加工台。</td></tr>
+            <tr><td><b>选品日历</b></td><td>6 国全年 14 个本地化档期节点，动态倒排备货窗口与最晚下单日，支持「档期 × 雷达热词 × 礼品」头脑风暴。</td></tr>
+            <tr><td><b>选品加工台</b></td><td>输入想法 / 关键词 / 图片 / 竞品表，选方法论与成本参数，运行 13 步流水线，自动拉数据并生成结论。</td></tr>
+            <tr><td><b>选品记录</b></td><td>逐步进度、结论卡、完整报告（Markdown / HTML）、规则表、证据账本、事实与假设；支持换方法论对比、终审补充、下载与导出。</td></tr>
+            <tr><td><b>落地工具箱</b></td><td>6 国本币精细算价与保本 CPC、上架审核 + 出口 / 清关双清单、1688 工厂配合度七维评分、Shopee 手动比价（仅参考，不进报告）。</td></tr>
+            <tr><td><b>方法论库</b></td><td>内置多种方法论包；支持导入 zip / 本机文件夹 / 粘贴方法论原文自动编译；同一份数据换方法论重算，不重复扣数据额度。</td></tr>
+            <tr><td><b>进化中心</b></td><td>投喂选品方法论、节日礼品打法、推新 CPC 打法，蒸馏为知识卡、方法论包或推新策略参考；还有采集插件可视化插拔台。</td></tr>
+            <tr><td><b>知识库 / AI 助手</b></td><td>检索内置选品知识卡与实操手册；或直接向 AI 助手提问，让它帮你拆解一个选品方向。</td></tr>
+            <tr><td><b>数据源 / 模型设置</b></td><td>手动接入或明确导入 MCP 数据源；配置模型服务商与角色分配，测试连通性。</td></tr>
+          </tbody>
+        </table>
+
+        <div class="callout warn">
+          <b>先说清楚边界：</b>这是一款选品研判工具，不是广告投放后台、ERP 或财务系统，也不代买模型 / 数据源额度。它不能替你做最终商业决定；报告里的结论只是基于当时拿到的证据与规则的判断。
+        </div>
+      </section>
+
+      <section class="card" id="install">
+        <h2>2. 安装与启动</h2>
+        <h3>你需要准备</h3>
+        <ul>
+          <li><b>电脑：</b>macOS 或 Windows；</li>
+          <li><b>Python：</b>3.10 或更新版本（<a href="https://www.python.org/downloads/" target="_blank" rel="noopener">python.org</a> 下载）。Windows 安装时务必勾选 <code>Add python.exe to PATH</code>；</li>
+          <li><b>网络：</b>首次启动会自动安装软件依赖，需要用一次网络；日常跑选品时，在线模型 / 在线数据源也需要网络（本地 Ollama、本地 1688 数据源可离线）。</li>
+        </ul>
+
+        <h3>Windows 安装</h3>
+        <ol class="steps">
+          <li>从官网 <a href="https://starskyai.cc/#selection" target="_blank" rel="noopener">starskyai.cc/#selection</a> 或 <a href="https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases" target="_blank" rel="noopener">GitHub Releases</a> 下载 Windows 安装包（<code>.zip</code>）。</li>
+          <li>解压到简单路径，例如 <code>D:\AI选品智库</code>。不要放 OneDrive / iCloud / <code>C:\Program Files</code> / 深层中文或太空路径，也不要直接在压缩包里运行。</li>
+          <li>双击 <code>启动AI选品智库.bat</code>。首次会自动创建 <code>backend\.venv</code> 并安装 Python 依赖（约 1–3 分钟，只需一次），完成后自动打开浏览器 <code>http://127.0.0.1:8006</code>。</li>
+          <li>可双击 <code>创建桌面启动快捷方式.bat</code> 生成桌面图标；停止服务可双击 <code>停止AI选品智库.bat</code>；遇到问题可双击 <code>一键启动终端.bat</code> 查看日志。</li>
+        </ol>
+
+        <h3>macOS 安装</h3>
+        <ol class="steps">
+          <li>下载 macOS 安装包（<code>.zip</code>），解压到例如 <code>~/Applications/AI选品智库</code>。</li>
+          <li>在终端进入解压后的目录，执行 <code>python3 desktop_launcher.py</code>。首次同样会自动创建虚拟环境并安装依赖。</li>
+          <li>想要桌面图标，可执行 <code>python3 desktop_launcher.py --make-app --install</code>。</li>
+        </ol>
+
+        <div class="callout">
+          <b>安全提示：</b>Windows 首次运行 SmartScreen 可能提示「Windows 已保护你的电脑」→ 点「更多信息」→「仍要运行」；杀毒软件可能拦虚拟环境里的 <code>python.exe</code> 联网，请把安装目录加入白名单。macOS 若提示「无法验证开发者」，右键安装包 → 打开，或在「隐私与安全性」里放行。
+        </div>
+
+        <div class="callout good">
+          <b>启动器保护：</b>软件固定使用本机 <code>127.0.0.1:8006</code>。如果 8006 被 Orca 远程预览或其他程序占用，启动器会显示占用进程名并拒绝复用，避免误连到别的服务；关闭占用程序后重新启动即可。
+        </div>
+      </section>
+
+      <section class="card" id="license">
+        <h2>3. 试用与正式授权</h2>
+        <h3>免费试用</h3>
+        <p>新装第一次打开软件起算，可免费试用 <b>14 天或 100 次运行，任意一项先用完即结束</b>。移动软件文件夹、覆盖安装不会重置试用；系统日期被调回超过一天，试用会立即停止。</p>
+        <p>试用期内可以配置网络、模型与 MCP 数据源，在额度内发起选品、AI 助手、灵感雷达、选品日历、自进化投喂，并在软件内查看记录、报告、规则、证据与事实。</p>
+
+        <h3>权限对照</h3>
+        <table>
+          <thead><tr><th>功能</th><th>试用中（14 天 / 100 次内）</th><th>正式授权（买断后永久）</th><th>未授权 / 试用结束（只读）</th></tr></thead>
+          <tbody>
+            <tr><td>配置模型、数据源 MCP、网络</td><td class="ok">可用</td><td class="ok">可用</td><td class="ok">可用</td></tr>
+            <tr><td>发起选品 / 重跑 / 终审 / AI 助手 / 雷达 / 日历 / 自进化</td><td class="ok">可用（有次数与时间上限）</td><td class="ok">不限次数</td><td class="no">不可用</td></tr>
+            <tr><td>查看记录、报告、规则、证据、事实（软件内）</td><td class="ok">可用</td><td class="ok">可用</td><td class="ok">可用</td></tr>
+            <tr><td>下载报告 / 数据文件（HTML / MD / JSON / 证据）</td><td class="no">不可用</td><td class="ok">可用</td><td class="no">不可用</td></tr>
+            <tr><td>导出星空 S1 产物目录</td><td class="no">不可用</td><td class="ok">可用</td><td class="no">不可用</td></tr>
+            <tr><td>编辑 / 删除选品记录、自进化记录、自建方法论、对话</td><td class="no">不可用</td><td class="ok">可用</td><td class="no">不可用</td></tr>
+          </tbody>
+        </table>
+        <p class="muted">试用结束或未激活时软件只读，不会删除已有数据：记录和报告仍可在软件内查看。</p>
+
+        <h3>正式授权：¥499 一次性买断</h3>
+        <ul>
+          <li><b>无年费、永久有效</b>，一次购买解锁全部功能与不限运行次数；</li>
+          <li><b>最多支持 2 台电脑</b>，Windows / Mac 不限（一台 Windows + 一台 Mac 也可以）；</li>
+          <li><b>单台设备连续 90 天未使用自动释放席位</b>，释放后可在新电脑用同一激活卡密重新核销；</li>
+          <li>同一卡密在 2 台都在活跃使用的设备上已绑满时，第 3 台会被拦截并提示，等待旧设备闲置满 90 天或联系作者处理。</li>
+        </ul>
+
+        <h3>激活步骤</h3>
+        <h4>方式 A：链动小铺激活卡密（推荐）</h4>
+        <ol class="steps">
+          <li>打开软件左侧菜单最下面的「<b>授权</b>」页；</li>
+          <li>把订单里的 <code>SSXP-499-XXXX-XXXX-XXXX</code> 整段激活卡密粘贴到输入框；</li>
+          <li>点击「<b>激活 / 核销</b>」，保持网络畅通等待几秒；</li>
+          <li>提示「一次性买断授权已激活，永久有效，最多支持 2 台电脑」即成功；</li>
+          <li>在第二台电脑上用同一张卡密重复以上步骤即可（最多 2 台）。激活成功后换回绑定该设备的 <code>XZ1.</code> 离线授权码保存在本机，之后日常使用可离线。</li>
+        </ol>
+        <h4>方式 B：设备码人工发码 / 会员 30 天体验</h4>
+        <ol class="steps">
+          <li>打开「授权」页，点右侧「<b>复制设备码</b>」（形如 <code>XXXX-XXXX-XXXX</code>）；</li>
+          <li>把设备码发给作者微信 / 客服 QQ <b>229003618</b>，说明购买信息或会员体验；</li>
+          <li>收到 <code>XZ1.</code> 开头的一整段离线授权码后，粘贴到「授权」页并点「激活」；</li>
+          <li>星球会员 30 天不限次数体验使用 30 天有效期 XZ1 码，到期后只读；¥499 买断码到期日为 <code>9999-12-31</code>，永久有效。</li>
+        </ol>
+
+        <div class="callout warn">
+          <b>换机 / 重装系统：</b>授权码绑定电脑硬件设备码，换机、换主板或重装系统后设备码会变化。单台设备连续闲置满 90 天后席位自动释放，可在新电脑用同一卡密重新激活；未满 90 天需要换绑，请联系作者协助。
+        </div>
+      </section>
+
+      <section class="card" id="setup">
+        <h2>4. 配置接入指引</h2>
+        <p class="lead">开始跑选品之前，只需要准备好两样东西：<b>至少一个可用模型</b> + <b>至少一个市场数据源（SIF 或西柚）</b>。其他都可以按需再加。</p>
+        <div class="callout">
+          看完配置后，回到软件左侧「<b>工作台</b>」或「<b>选品加工台</b>」，顶部/侧边的「<b>开跑前体检</b>」会实时告诉你还缺哪一项、去哪里补。
+        </div>
+
+        <h3 id="setup-model">4.1 模型接入（左侧「模型设置」）</h3>
+        <table>
+          <thead><tr><th style="width:180px">方式</th><th>怎么配</th><th>适合谁</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><b>本机 MagPie 网关</b></td>
+              <td>先在自己电脑安装并启动 MagPie，把上游模型渠道配进 MagPie（默认本地地址 <code>http://127.0.0.1:3425/v1</code>）。软件会自动识别本机 MagPie 卡片，选一个可用模型并设为角色即可，无需在软件里再填 Key。</td>
+              <td>已有 MagPie、想把多模型渠道统一管理</td>
+            </tr>
+            <tr>
+              <td><b>Cockpit Tools 本地网关</b></td>
+              <td>启动本机 Cockpit Tools 并开启其本地 API 服务；软件只按本机启用状态读取，不改写它的配置，自动出现可用模型卡片。</td>
+              <td>本机已用 Cockpit Tools 管 Codex 等渠道</td>
+            </tr>
+            <tr>
+              <td><b>直连服务商</b></td>
+              <td>在对应服务商卡片填 API Key（可选 Base URL），保存后点「测试」；支持 DeepSeek、智谱 GLM、OpenAI、Anthropic、OpenRouter、Ollama 等。</td>
+              <td>只有一家 Key、想最简配置</td>
+            </tr>
+            <tr>
+              <td><b>OpenAI 兼容服务</b></td>
+              <td>选「OpenAI 兼容服务」，填 <b>Base URL</b>、<b>API Key</b> 和 <b>模型 ID</b>（当厂商不提供 <code>/v1/models</code> 或模型名特殊时，可手填模型 ID，例如 <code>kimi-k2</code>、<code>qwen-plus</code>），保存后点「测试」。<br>Kimi / 通义千问 / 小米 MiMo 等以厂商控制台给出的 Base URL 与模型名为准。</td>
+              <td>Kimi、千问、小米等兼容渠道</td>
+            </tr>
+            <tr>
+              <td><b>Ollama 本地模型</b></td>
+              <td>本机启动 Ollama 并拉取模型后，在 Ollama 卡片填本地地址（通常 <code>http://127.0.0.1:11434</code>），测试连通即可；适合完全离线或注重数据不出本机。</td>
+              <td>本地离线、隐私敏感</td>
+            </tr>
+          </tbody>
+        </table>
+        <h4>配置小贴士</h4>
+        <ul>
+          <li>「模型设置」里可以给不同角色分配不同模型（主力 / 快速 / 视觉等）；不确定就用一个能测通的主力模型。</li>
+          <li>模型只影响中文关键词翻译、报告解读和自进化蒸馏；<b>结论永远由本地规则引擎算出，模型不能改判</b>。</li>
+          <li>模型暂时连不上也能跑选品：在「选品加工台」手填站点关键词，系统会生成规则版报告，只是缺少 AI 解读正文。</li>
+          <li>如果用本机 MagPie / Cockpit Tools 卡片提示连接失败，通常是它们本身没启动，先启动对应本地服务再点测试。</li>
+        </ul>
+
+        <h3 id="setup-data">4.2 数据源 MCP 接入（左侧「数据源」）</h3>
+        <p>市场数据源决定报告里能不能拿到真实搜索量、竞争格局、趋势、用户声音等。至少接 <b>SIF</b> 或 <b>西柚（xydc）</b> 其中一个：</p>
+        <table>
+          <thead><tr><th style="width:155px">数据源</th><th>主要提供能力</th><th>是否必需</th></tr></thead>
+          <tbody>
+            <tr><td><b>SIF</b></td><td>关键词趋势、搜索量、竞争格局、需求生命周期、竞品画像、成本上限等（一次完整选品约 10 点额度）</td><td><span class="pill warn">与西柚二选一</span></td></tr>
+            <tr><td><b>西柚（xydc）</b></td><td>关键词趋势、搜索量、竞争、选品/潜力产品等，可作 SIF 备源</td><td><span class="pill warn">与 SIF 二选一</span></td></tr>
+            <tr><td><b>Sorftime</b></td><td>用户声音、专利初筛、1688 云端搜索、Shopee 手动比价等，报告更完整</td><td><span class="pill">建议接入</span></td></tr>
+            <tr><td><b>1688 本地数据源</b></td><td>1688 搜厂、商品详情、图片/视频、工厂七维评分；包内自带一键安装器</td><td><span class="pill">可选</span></td></tr>
+            <tr><td><b>卖家精灵</b></td><td>关键词指标、ASIN 反查词等（需自己有卖家精灵 MCP 权限）</td><td><span class="pill">可选</span></td></tr>
+          </tbody>
+        </table>
+
+        <h4>手动接入 MCP 步骤</h4>
+        <ol class="steps">
+          <li>在对应数据源官方后台生成 MCP 访问地址与 API Key / Token；</li>
+          <li>打开软件左侧「<b>数据源</b>」→ 点右上「<b>手动接入 MCP</b>」；</li>
+          <li>选择数据源类型，填入名称、MCP 地址、鉴权请求头名与密钥（按官方给的接入格式填）；</li>
+          <li>点「保存并连接」，页面会实时探测在线状态与剩余额度；</li>
+          <li>需要调整各能力优先级时，可在「数据源」里设置路由顺序；改配置随时点卡片右侧「编辑」。</li>
+        </ol>
+
+        <h4>首次启动的 MCP 知情同意</h4>
+        <div class="callout">
+          从 v4.2 起，软件<b>不会静默读取</b> Claude Code、ZCode、Codex 等外部应用的 MCP 配置。若首次启动检测到本机已有其他 Agent 配置了数据源 MCP，会弹出「发现本机已配置的数据源 MCP」窗口：<br>
+          · 列出发现的来源、服务名与目标地址（不回显密钥）；<br>
+          · 勾选后点「<b>导入所选并启用</b>」，才会复制地址与密钥到本软件本机私有配置；<br>
+          · 点「<b>先不配置，稍后自己配</b>」则什么都不读取、不复制；之后可在「数据源」页用「手动接入 MCP」或「导入本机 MCP」随时再选。<br>
+          导入的副本只保存在本机，不会回写原应用。
+        </div>
+
+        <h3 id="setup-1688">4.3 1688 本地数据源一键安装（可选）</h3>
+        <p>安装包已内置完整 1688 本地抓取脚本与安装器，不需要自己找代码或建环境：</p>
+        <div class="grid two">
+          <div class="tile">
+            <h4>Windows</h4>
+            <p>双击解压目录里的 <code>安装1688本地MCP.bat</code>。安装器会自动检查 Python 3.10+、在 <code>data_storage/1688_mcp/</code> 建独立虚拟环境、安装 <code>mcp</code> 与 <code>playwright</code>（默认源失败自动换镜像）、下载抓取用 Chromium、跑冒烟测试，并把 <code>1688_scraper</code> 登记到「数据源」。</p>
+          </div>
+          <div class="tile">
+            <h4>macOS</h4>
+            <p>双击 <code>安装1688本地MCP.command</code>，或在终端执行 <code>python3 1688_mcp/install.py</code>；流程与 Windows 一致，完成后自动登记到「数据源」。</p>
+          </div>
+        </div>
+        <ul>
+          <li>首次使用 1688 抓取时按提示扫码登录，登录态、缓存与浏览器 profile 保存在 <code>data_storage/1688_mcp/</code>，升级软件不会覆盖；</li>
+          <li>不需要 1688 的话完全可以跳过，不影响其他功能；没接 Sorftime 时，1688 报价可用来补全采购价与工厂评分。</li>
+        </ul>
+      </section>
+
+      <section class="card" id="workflow">
+        <h2>5. 选品使用流程</h2>
+        <h3>第一次跑通：三步走</h3>
+        <ol class="steps">
+          <li><b>接数据源：</b>左侧「数据源」确认 SIF 或西柚至少一个在线；建议再接 Sorftime。</li>
+          <li><b>确认模型：</b>左侧「模型设置」确认至少一个模型测试通过（本机 MagPie / 直连服务商 / OpenAI 兼容 / Ollama 均可）。</li>
+          <li><b>跑第一个品：</b>左侧「工作台」或「选品加工台」输入产品想法（中文即可，例如「猫抓板」），可补充关键词、目标售价、采购价、FBA、头程等；点开始运行。取数约 1 分钟，AI 解读 1–3 分钟，完成后进入记录详情。</li>
+        </ol>
+
+        <h3>报告怎么看</h3>
+        <ul>
+          <li><b>结论：</b>「做 / 有条件做 / 暂缓 / 不做 / 未研判」；「未研判」只代表数据不够，不代表这个品不行。先看数据源是否在线，再点「重跑」。</li>
+          <li><b>五维评定 &amp; 规则表：</b>容量、竞争、趋势、差异化、利润五个维度加权；点「规则」可看每条规则 PASS / FAIL / SKIP 的依据。</li>
+          <li><b>证据 &amp; 事实：</b>每个数字对应的来源、取数时间与成功/失败状态；估算出来的值会标「估」，缺失值标成缺口。</li>
+          <li><b>报告与产物：</b>「查看报告」可在浏览器直接阅读 HTML；正式授权后可下载 HTML / Markdown / JSON / 证据账本，并「导出星空 S1」给下游流程。</li>
+          <li><b>换方法论对比：</b>已完成记录可换不同方法论重算，复用已取到的数据，不再重复消耗数据源额度。</li>
+        </ul>
+
+        <h3>其他常用入口</h3>
+        <ul>
+          <li><b>灵感雷达 / 选品日历：</b>找方向和档期，看中的线索一键送入选品加工台深验。</li>
+          <li><b>落地工具箱：</b>算价器、合规 / 报关双清单、1688 工厂七维评分、Shopee 手动比价；不依赖模型也能用。</li>
+          <li><b>方法论库：</b>「导入方法论」支持粘贴原文让模型编译、导入 zip 或本机文件夹；内置包不可删除，自建包在正式授权后可管理。</li>
+          <li><b>进化中心：</b>把你认可的方法论、礼品打法、推新打法投喂进去，自动沉淀成知识卡 / 方法论包 / 推新策略参考。</li>
+        </ul>
+      </section>
+
+      <section class="card" id="data">
+        <h2>6. 数据、隐私与升级</h2>
+        <h3>数据放在哪</h3>
+        <table>
+          <thead><tr><th style="width:270px">路径</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td><code>data_storage/</code></td><td>选品运行记录、报告、证据、上传的竞品表 / 图片、自进化产物、1688 本地数据源运行环境与登录态</td></tr>
+            <tr><td><code>config/local/</code></td><td>模型与数据源密钥、你的本机设置（仅本机用户可读）</td></tr>
+            <tr><td><code>method_packs/user/</code></td><td>你自行导入或编译的方法论包</td></tr>
+            <tr><td><code>~/.aixp-license/</code> 等</td><td>本机授权文件与试用状态（多副本签名保存）</td></tr>
+          </tbody>
+        </table>
+        <p>以上目录都不在发布包内，也不会被覆盖升级删除。模型密钥、数据源凭据和选品记录都只保存在本机，不上传作者服务器；只有用链动小铺卡密首次激活 / 重新绑定设备时，会联网把卡密 + 本机设备码发给官网核销一次。</p>
+
+        <h3>覆盖升级</h3>
+        <ol class="steps">
+          <li>先停止软件服务（Windows 双击 <code>停止AI选品智库.bat</code>；macOS 可执行 <code>python3 desktop_launcher.py --stop</code> 或关闭对应终端进程）；</li>
+          <li>下载新版安装包，解压覆盖程序目录；<b>保留</b> <code>data_storage/</code>、<code>config/local/</code>、<code>method_packs/user/</code>；</li>
+          <li>重新启动即可。授权码绑定设备与有效期，不绑定版本，正常覆盖升级不需要重新激活；升级前建议备份以上数据目录。</li>
+        </ol>
+      </section>
+
+      <section class="card" id="faq">
+        <h2>7. 常见问题排查</h2>
+        <details open>
+          <summary>授权页显示「试用中」而不是「已授权」？</summary>
+          <p>确认卡密整段复制没有漏字符；粘贴后点「激活 / 核销」并等待联网核销完成。若已经是买断码，成功后侧栏会显示「已授权 · 买断版」，授权页显示「一次性买断 · 永久有效」。</p>
+        </details>
+        <details>
+          <summary>卡密激活提示网络失败 / 安全验证？</summary>
+          <p>保持网络畅通稍后重试；也可以把卡密、订单号和本机设备码发给作者微信 / QQ <b>229003618</b>，人工换取 <code>XZ1.</code> 离线授权码，不影响使用。</p>
+        </details>
+        <details>
+          <summary>提示卡密已绑满 2 台设备？</summary>
+          <p>说明已有两台电脑在 90 天内有使用记录。单台设备连续闲置满 90 天后会自动释放席位，释放后可在新电脑用同一卡密重新激活；未满 90 天需要换机可联系作者协助。</p>
+        </details>
+        <details>
+          <summary>模型测试一直失败？</summary>
+          <p>先检查 Base URL 是否包含正确的 <code>/v1</code> 路径、API Key 是否有余额；OpenAI 兼容渠道如果 <code>/models</code> 不可用，请在「模型 ID」栏手填厂商控制台里的模型名。用本机 MagPie / Cockpit Tools 时，先确认它们的本地服务已启动。</p>
+        </details>
+        <details>
+          <summary>数据源显示离线或额度为 0？</summary>
+          <p>点「数据源」页右上刷新或卡片右侧「重测」；检查 MCP 地址与鉴权密钥是否过期、对应账号是否还有额度。数据源官方接口维护时也会显示离线，稍后重试即可。</p>
+        </details>
+        <details>
+          <summary>报告结论显示「未研判」？</summary>
+          <p>通常是没取到有效数据：至少接一个市场数据源（SIF 或西柚）并确认在线，关键词别填太空泛，然后重新运行。没接模型也可以跑，但只会有规则版结论，缺少 AI 解读。</p>
+        </details>
+        <details>
+          <summary>为什么试用期下载 / 导出 / 删除按钮是锁定的？</summary>
+          <p>试用期内记录与报告可以在软件里查看，但下载报告 / 数据、导出星空 S1、编辑 / 删除记录需要激活正式授权。¥499 一次性买断后全部解锁，永久有效。</p>
+        </details>
+        <details>
+          <summary>Windows 双击没反应 / macOS 打不开？</summary>
+          <p>Windows 请用 <code>一键启动终端.bat</code> 看报错，确认已安装 Python 3.10+ 并勾选 PATH，杀软放行安装目录。macOS 遇到 Gatekeeper 拦截请右键 → 打开，或在「隐私与安全性」里点击「仍要打开」。</p>
+        </details>
+        <details>
+          <summary>提示 8006 端口被占用？</summary>
+          <p>查看提示里的占用进程名（例如 Orca 远程预览、代理或旧的后端进程），先关闭占用程序，再重新启动软件。软件不会复用其他目录的后端进程。</p>
+        </details>
+        <details>
+          <summary>如何备份和迁移数据？</summary>
+          <p>关闭软件后复制整个 <code>data_storage/</code>、<code>config/local/</code>、<code>method_packs/user/</code> 到新目录；换电脑后重新安装软件、激活授权，再放回这些目录即可。</p>
+        </details>
+      </section>
+
+      <section class="card" id="support">
+        <h2>8. 售后与支持</h2>
+        <ul>
+          <li><b>官网产品页 / 下载：</b><a href="https://starskyai.cc/#selection" target="_blank" rel="noopener">https://starskyai.cc/#selection</a></li>
+          <li><b>GitHub 公开仓 Releases：</b><a href="https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases" target="_blank" rel="noopener">github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases</a></li>
+          <li><b>微信 / 客服 QQ：</b><b>229003618</b>（激活异常、换绑、配置排查）</li>
+          <li><b>随包附带的其他文档：</b><code>docs/安装与使用.md</code>、<code>docs/配置指引.md</code>、<code>docs/方法论包规范.md</code>、<code>docs/更新日志.md</code></li>
+        </ul>
+        <div class="callout good">
+          <b>小提示：</b>这份手册支持直接打印（浏览器 Ctrl/Cmd + P）或另存为 PDF，方便发给团队同事一起看。遇到问题时，先看左侧「开跑前体检」和「数据源 / 模型设置」的实时状态，大部分问题能直接定位。
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="doc-footer">
+  <div>AI 选品智库 · 产品使用说明 &amp; 配置接入指引 · v4.3.2 · 本文档随安装包内置，离线可读。</div>
+</footer>
+</body>
+</html>
