@@ -1539,8 +1539,11 @@ def _v4_bundled_1688():
     from unittest.mock import AsyncMock, patch
     root = Path(__file__).resolve().parents[1]
     for rel in ("1688_mcp/server.py", "1688_mcp/install.py", "1688_mcp/requirements.txt",
-                "1688_mcp/smoke_test.py", "安装1688本地MCP.bat", "安装1688本地MCP.command"):
+                "1688_mcp/smoke_test.py"):
         assert (root / rel).is_file(), rel
+    wrappers = [name for name in ("安装1688本地MCP.bat", "安装1688本地MCP.command")
+                if (root / name).is_file()]
+    assert wrappers, "缺少 1688 本地 MCP 安装入口（.bat / .command）"
     server = (root / "1688_mcp/server.py").read_text(encoding="utf-8")
     for needle in ("def search_offers", "def get_offer", "def login_1688", "cached_ok", "_acquire_launch_lock"):
         assert needle in server, needle
@@ -1571,13 +1574,16 @@ def _v4_bundled_1688():
         st = ins.status(t)
         assert st["source_present"] and st["registered"] and st["runtime_dir"].endswith("1688_mcp")
 
-    spec2 = importlib.util.spec_from_file_location("pkg_rel_v42", root / "tools/package_release.py")
-    pkg = importlib.util.module_from_spec(spec2)
-    spec2.loader.exec_module(pkg)
-    mac = {p.as_posix() for p in pkg.collect("mac")}
-    win = {p.as_posix() for p in pkg.collect("windows")}
-    assert {"1688_mcp/server.py", "1688_mcp/install.py", "安装1688本地MCP.command"} <= mac, sorted(mac)[:30]
-    assert {"1688_mcp/server.py", "1688_mcp/install.py", "安装1688本地MCP.bat"} <= win, sorted(win)[:30]
+    # 买家安装包里不带 tools/，发行方源码树才做发布包清单核对。
+    pkg_tool = root / "tools/package_release.py"
+    if pkg_tool.is_file():
+        spec2 = importlib.util.spec_from_file_location("pkg_rel_v42", pkg_tool)
+        pkg = importlib.util.module_from_spec(spec2)
+        spec2.loader.exec_module(pkg)
+        mac = {p.as_posix() for p in pkg.collect("mac")}
+        win = {p.as_posix() for p in pkg.collect("windows")}
+        assert {"1688_mcp/server.py", "1688_mcp/install.py", "安装1688本地MCP.command"} <= mac, sorted(mac)[:30]
+        assert {"1688_mcp/server.py", "1688_mcp/install.py", "安装1688本地MCP.bat"} <= win, sorted(win)[:30]
 
     # OpenAI 兼容：可保存手动模型 ID；测试未指定模型时按可用列表选第一个，而非固定 gpt-4o
     from app.core.llm_gateway import LLMGateway
