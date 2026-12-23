@@ -4,7 +4,7 @@
 
 你只需要给一个产品想法（中文即可）、关键词、产品图或竞品表，它会把「找灵感 → 判断能不能做 → 算清利润 → 查合规/找工厂 → 推新路线」串成一条流水线，最后给你一个**可解释、可追溯、可打印**的选品结论，而不是一堆需要自己猜的数据。
 
-[![Version](https://img.shields.io/badge/version-v4.3.6-2563eb?style=flat-square)](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases)
+[![Version](https://img.shields.io/badge/version-v4.3.7-2563eb?style=flat-square)](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-0f172a?style=flat-square)](#下载)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square)](#你需要准备什么)
 
@@ -79,7 +79,7 @@
 | **知识库** | 选品知识卡与实操手册检索，自进化生成的卡片也会进入这里。 |
 | **数据源** | 手动接入 SIF、西柚、Sorftime、1688、卖家精灵等 MCP；首次启动发现本机其他 Agent 的 MCP 时由你选择是否导入，不会静默读取；内置 1688 本地抓取一键安装器。 |
 | **模型设置** | 配置 MagPie / DeepSeek / 智谱 / OpenAI / Anthropic / OpenRouter / Ollama 等模型并分配角色。 |
-| **使用说明 / 授权** | 三步上手体检与故障排查；14 天 / 30 次试用（试用期可配置、运行、在线查看，下载/导出/编辑需正式授权）；链动小铺卡密核销或设备码离线授权激活，页内直达官网购买。 |
+| **使用说明 / 授权与更新** | 三步上手体检与故障排查；14 天 / 30 次试用（试用期可配置、运行、在线查看，下载/导出/编辑需正式授权）；链动小铺卡密核销、设备码离线授权激活与 GitHub 一键检查更新。 |
 
 ---
 
@@ -94,7 +94,7 @@
 | **模型** | 必需（至少一个可用） | 默认支持本机 **MagPie 网关**；也可在「模型设置」直连 **DeepSeek / 智谱 GLM / OpenAI / Anthropic / OpenRouter / Ollama**。模型只影响解读与翻译，不影响规则结论。 |
 | **市场数据源** | 至少一个 | **SIF 或 西柚（xydc）二选一**（搜索量、竞争格局、趋势等）；要完整报告建议再接入 **Sorftime**（用户声音、专利初筛、1688 云端搜索等） |
 | **供应链数据源** | 可选 | **1688 本地抓取（1688_scraper）**（搜厂、详情、图片/视频）；**卖家精灵**（关键词指标、ASIN 反查词） |
-| **授权** | 试用后可选 | 首次安装自带 **14 天 / 30 次**试用：可配置模型/MCP、运行并在线查看报告，**下载报告/数据、导出与编辑需正式授权**；正式授权 **¥499 一次性买断**（最多 2 台电脑，Windows / Mac 不限；单台设备连续 90 天未使用自动释放席位），可在 [官网产品页](https://starskyai.cc/#selection) 通过链动小铺购买 `SSXP-499-` 卡密在线核销，或在「授权」页复制设备码联系作者换取 `XZ1.` 离线授权码 |
+| **授权** | 试用后可选 | 首次安装自带 **14 天 / 30 次**试用：可配置模型/MCP、运行并在线查看报告，**下载报告/数据、导出与编辑需正式授权**；正式授权 **¥499 一次性买断**（最多 2 台电脑，Windows / Mac 不限；单台设备连续 90 天未使用自动释放席位），可在 [官网产品页](https://starskyai.cc/#selection) 通过链动小铺购买 `SSXP-499-` 卡密在线核销，或在「授权与更新」页复制设备码联系作者换取 `XZ1.` 离线授权码 |
 | **数据存放** | 自动 | 运行记录和报告在 `data_storage/`；密钥在 `config/local/`（仅本机用户可读）；全部数据只存本机，不上传 |
 
 > 详细接入步骤与每家数据源 Key 从哪拿：见 [docs/配置指引.md](docs/配置指引.md)。
@@ -105,8 +105,8 @@
 
 | 系统 | 安装包下载 | 校验文件 | 安装方式 |
 |---|---|---|---|
-| **macOS** | **[⬇ 下载 macOS 版（v4.3.6）](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.6/starsky-ai-xuanpin-zhiku-v4.3.6-mac.zip)** | [sha256](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.6/starsky-ai-xuanpin-zhiku-v4.3.6-mac.zip.sha256) | 解压后终端执行 `python3 desktop_launcher.py`；想要桌面图标可再执行 `python3 desktop_launcher.py --make-app --install` |
-| **Windows** | **[⬇ 下载 Windows 版（v4.3.6）](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.6/starsky-ai-xuanpin-zhiku-v4.3.6-windows.zip)** | [sha256](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.6/starsky-ai-xuanpin-zhiku-v4.3.6-windows.zip.sha256) | 解压到简单路径（如 `D:\AI选品智库`），双击 `启动AI选品智库.bat`（首次启动会自动在桌面生成快捷方式） |
+| **macOS** | **[⬇ 下载 macOS 版（v4.3.7）](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.7/starsky-ai-xuanpin-zhiku-v4.3.7-mac.zip)** | [sha256](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.7/starsky-ai-xuanpin-zhiku-v4.3.7-mac.zip.sha256) | 解压后终端执行 `python3 desktop_launcher.py`；想要桌面图标可再执行 `python3 desktop_launcher.py --make-app --install` |
+| **Windows** | **[⬇ 下载 Windows 版（v4.3.7）](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.7/starsky-ai-xuanpin-zhiku-v4.3.7-windows.zip)** | [sha256](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.7/starsky-ai-xuanpin-zhiku-v4.3.7-windows.zip.sha256) | 解压到简单路径（如 `D:\AI选品智库`），双击 `启动AI选品智库.bat`（首次启动会自动在桌面生成快捷方式） |
 
 > 如果上方按钮提示不存在，说明新版本正在发布中，可到 [Releases 页面](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases) 查看当前可下载版本；官网产品页：[https://starskyai.cc/#selection](https://starskyai.cc/#selection)。
 
@@ -119,15 +119,16 @@
 
 ---
 
-## 当前版本 v4.3.6 亮点
+## 当前版本 v4.3.7 亮点
 
+- **菜单更名（v4.3.7）**：左侧导航与页面标题由「授权」改为「**授权与更新**」，让用户一眼找到卡密激活、设备码与 GitHub 一键更新入口。
 - **关网页自动退后台 & 启动体验优化（v4.3.6）**：关闭最后一个浏览器页面 20 秒后自动释放 8006 端口（刷新、后台标签页与选品任务运行中不会误退）；Windows 首次启动自动创建桌面图标、启动成功后自动关闭命令行黑窗；修复代理劫持/Windows `netstat` 异常导致的端口占用误判，同目录重启直接复用并打开页面。
 - **修复 1688 本地安装脚本报错（v4.3.5）**：移除 `安装1688本地MCP.bat` 与 `安装1688本地MCP.command` 中误传的 `--register` 参数，并在 `1688_mcp/install.py` 增加隐藏兼容参数，避免旧脚本继续报错；补充回归检查并验证其余 `.bat` 参数正常。
 - **GitHub 一键更新**：授权页内置「软件更新（GitHub 公开仓）」卡片，自动检查最新版；点「一键更新」从 GitHub Release 下载当前系统安装包，校验 SHA-256 后白名单覆盖程序/界面/内置文档，自动备份旧文件到 `data_storage/update_backup/`，本地记录、密钥、配置与授权全部保留；试用与正式授权均可更新，购买后可长期持续获取后续版本。
 - **问题反馈入口**：产品手册与授权页均标明微信 / 客服 QQ `229003618`，欢迎反馈问题与功能建议。
 - **内置离线产品手册**：安装包随附 `docs/产品使用说明.html`（产品介绍 + 完整配置接入指引 + 常见问题，断网可读），软件左侧「使用说明」页与工作台可直接一键打开。
 - **产品化试用与权限**：新装免费试用 14 天 / 30 次运行（先到为准）；试用期内可配置模型与 MCP 数据源、运行并在线查看报告、规则、证据与事实，**下载报告/数据、导出星空 S1、编辑/删除记录需激活正式授权**；到期只读。
-- **购买与激活闭环**：**¥499 一次性买断**（无年费），1 个授权码最多支持 **2 台电脑**（Windows / Mac 不限）；单台设备连续 **90 天未使用自动释放席位**，可用同一激活卡密重新授权另一台电脑。官网 [starskyai.cc](https://starskyai.cc/#selection) 产品页提供 Mac / Windows 下载与链动小铺购买入口；软件「授权」页支持 `SSXP-499-` 激活卡密在线核销并绑定本机（换回永久 `XZ1.` 离线授权码），也支持复制设备码换取 XZ1 人工发码；星球会员 30 天体验码仍按 30 天有效期单独签发。
+- **购买与激活闭环**：**¥499 一次性买断**（无年费），1 个授权码最多支持 **2 台电脑**（Windows / Mac 不限）；单台设备连续 **90 天未使用自动释放席位**，可用同一激活卡密重新授权另一台电脑。官网 [starskyai.cc](https://starskyai.cc/#selection) 产品页提供 Mac / Windows 下载与链动小铺购买入口；软件「授权与更新」页支持 `SSXP-499-` 激活卡密在线核销并绑定本机（换回永久 `XZ1.` 离线授权码），也支持复制设备码换取 XZ1 人工发码；星球会员 30 天体验码仍按 30 天有效期单独签发。
 - **防重置 / 防绕过加固**：移除试用环境变量后门；试用状态设备绑定 HMAC 签名 + 用户目录 / 应用数据 / 系统偏好（Windows 注册表、macOS defaults）三处副本，取最早开始与最高次数，删除自动修复、改坏即锁定、时钟回拨拦截；运行次数在锁内原子扣减。
 - **前序版本能力**：MCP 知情同意与内置 1688 本地数据源一键安装器、启动器 8006 端口归属校验、模型配置补强（MagPie / Cockpit Tools / OpenAI 兼容 / Ollama）、v4 灵感雷达 / 选品日历 / 精细成本 / 合规双清单 / 工厂七维 / 自进化中心 / 采集插件插拔台。
 
@@ -182,4 +183,4 @@
 
 ## 授权与许可
 
-本项目采用授权制使用，详见 [LICENSE](LICENSE)。软件自带 14 天 / 30 次试用（先到为准），试用期内可配置模型与数据源、运行并在线查看报告，下载报告/数据、导出与编辑需激活正式授权。正式授权 **¥499 一次性买断**（永久有效，最多 2 台电脑，单台设备连续 90 天未使用自动释放席位）：可在 [官网产品页](https://starskyai.cc/#selection) 通过链动小铺购买激活卡密，或在软件内「授权」页复制设备码联系发行方获取离线授权码。
+本项目采用授权制使用，详见 [LICENSE](LICENSE)。软件自带 14 天 / 30 次试用（先到为准），试用期内可配置模型与数据源、运行并在线查看报告，下载报告/数据、导出与编辑需激活正式授权。正式授权 **¥499 一次性买断**（永久有效，最多 2 台电脑，单台设备连续 90 天未使用自动释放席位）：可在 [官网产品页](https://starskyai.cc/#selection) 通过链动小铺购买激活卡密，或在软件内「授权与更新」页复制设备码联系发行方获取离线授权码。
