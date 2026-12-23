@@ -199,11 +199,11 @@ def _license_read_only():
             except HTTPException as exc:
                 assert exc.status_code == 402 and ("只读" in str(exc.detail) or "查看" in str(exc.detail)), exc.detail
 
-            # 今天开始、已跑满 100 次 → 次数用完
+            # 今天开始、已跑满 30 次 → 次数用完
             today = lic._today().isoformat()
-            _seed_trial(lic, today + "T00:00:00", runs_used=100)
+            _seed_trial(lic, today + "T00:00:00", runs_used=30)
             st = lic.status()
-            assert st["state"] == "expired" and "100 次" in st["reason"], st
+            assert st["state"] == "expired" and "30 次" in st["reason"], st
 
             # 第 14 天 → 时间到期（哪怕只跑了 1 次）；第 13 天且剩 1 次 → 仍在试用
             started_14 = (lic._today() - _dt.timedelta(days=14)).isoformat()
@@ -211,12 +211,12 @@ def _license_read_only():
             st = lic.status()
             assert st["state"] == "expired" and "14 天" in st["reason"], st
             started_13 = (lic._today() - _dt.timedelta(days=13)).isoformat()
-            _seed_trial(lic, started_13 + "T00:00:00", runs_used=99)
+            _seed_trial(lic, started_13 + "T00:00:00", runs_used=29)
             st = lic.status()
             assert st["state"] == "trial" and st["can_run"] and st["trial"]["runs_left"] == 1, st
             lic.consume_run()  # 原子扣一次
             st = lic.status()
-            assert st["state"] == "expired" and "100 次" in st["reason"], st
+            assert st["state"] == "expired" and "30 次" in st["reason"], st
 
             # 只读接口不受影响：授权状态和运行列表都能打开
             from fastapi.testclient import TestClient
@@ -247,7 +247,7 @@ def _trial_hardening():
             # 1) 删掉主 trial.json：其余两处仍在，状态不重置并自动补齐
             legacy.unlink()
             st = lic.status()
-            assert st["state"] == "trial" and st["trial"]["runs_left"] == 93, st
+            assert st["state"] == "trial" and st["trial"]["runs_left"] == 23, st
             assert legacy.is_file(), "删除主文件后没有从其他副本修复"
 
             # 2) 改主文件想重置次数：签名验不过，锁定试用（不允许洗白重来）
@@ -274,14 +274,14 @@ def _trial_hardening():
             today = lic._today().isoformat()
             legacy.write_text(_json.dumps({"started_at": today + "T00:00:00", "runs_used": 2}), encoding="utf-8")
             st = lic.status()
-            assert st["state"] == "trial" and st["trial"]["runs_left"] == 98, st
+            assert st["state"] == "trial" and st["trial"]["runs_left"] == 28, st
             assert all(p.is_file() for _k, p in points), "旧版试用状态没有迁移到三处签名副本"
 
             # 5) 不再允许环境变量后门改试用参数/目录
             src = Path(lic.__file__).read_text(encoding="utf-8")
             for backdoor in ("AIXP_TRIAL_DAYS", "AIXP_TRIAL_RUNS", "AIXP_LICENSE_DIR"):
                 assert backdoor not in src, f"license.py 仍留有环境变量后门 {backdoor}"
-            assert (lic.TRIAL_DAYS, lic.TRIAL_RUNS) == (14, 100), (lic.TRIAL_DAYS, lic.TRIAL_RUNS)
+            assert (lic.TRIAL_DAYS, lic.TRIAL_RUNS) == (14, 30), (lic.TRIAL_DAYS, lic.TRIAL_RUNS)
         finally:
             lic._STATE_ROOT_OVERRIDE = old
 
@@ -357,7 +357,7 @@ def _bundled_manual():
     manual = root / "docs" / "产品使用说明.html"
     assert manual.is_file(), "缺少 docs/产品使用说明.html"
     html = manual.read_text(encoding="utf-8")
-    for needle in ("产品使用说明", "配置接入指引", "MagPie", "SIF", "西柚", "1688", "¥499", "90 天", "14 天", "100 次"):
+    for needle in ("产品使用说明", "配置接入指引", "MagPie", "SIF", "西柚", "1688", "¥499", "90 天", "14 天", "30 次"):
         assert needle in html, f"产品手册缺少关键内容：{needle}"
     client = TestClient(app)
     res = client.get("/manual")
