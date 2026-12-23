@@ -32,7 +32,7 @@ async def get_latest_radar(site: str = Query("US", description="国家站点码"
     return radar_service.get_latest(site)
 
 
-@router.post("/fetch", summary="按勾选平台实时拉取选品灵感雷达（需有效试用/授权，不扣减 3 次选品裁决试用次数）")
+@router.post("/fetch", summary="按勾选平台实时拉取选品灵感雷达（需有效试用/授权，不扣减试用选品运行次数）")
 async def fetch_radar(req: RadarFetchRequest):
     license_service.require_active("实时拉取选品灵感雷达")
     return await radar_service.fetch(

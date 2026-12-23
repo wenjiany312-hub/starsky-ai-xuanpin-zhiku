@@ -165,35 +165,58 @@ def _license_tamper():
     assert data is None and "校验" in error, error
 
 
+def _with_trial_root(d):
+    """把授权/试用状态的三处落点重定向到临时目录，测试不碰真实用户目录。"""
+    from app.core import license as lic
+    return lic, lic._STATE_ROOT_OVERRIDE
+
+
+def _seed_trial(lic, started_at, runs_used=0, last_seen=None, tampered=False):
+    state = lic._new_trial_state(started_at=started_at, runs_used=runs_used)
+    state["last_seen"] = last_seen or lic._today().isoformat()
+    if tampered:
+        state["tampered"] = True
+    lic._persist_trial(state)
+
+
 @check("试用到期或次数用完 → 拦截跑数，但列表接口仍可读（到期只读）")
 def _license_read_only():
-    import json as _json
-    import os
+    import datetime as _dt
     from fastapi import HTTPException
     from app.core import license as lic
 
-    old = os.environ.get("AIXP_LICENSE_DIR")
+    old = lic._STATE_ROOT_OVERRIDE
     with tempfile.TemporaryDirectory() as d:
-        os.environ["AIXP_LICENSE_DIR"] = d
-        lic._device_cache = lic._device_cache  # 设备码与目录无关，不动
+        lic._STATE_ROOT_OVERRIDE = Path(d)
         try:
-            # 7 天前开始、已跑 0 次 → 到期
-            (Path(d) / "trial.json").write_text(_json.dumps(
-                {"started_at": "2020-01-01T00:00:00", "runs_used": 0}), encoding="utf-8")
+            # 很早开始、已跑 0 次 → 到期
+            _seed_trial(lic, "2020-01-01T00:00:00", runs_used=0)
             st = lic.status()
             assert st["state"] == "expired" and not st["can_run"], st
             try:
                 lic.require_active("发起选品运行")
                 raise AssertionError("试用到期了还能发起运行")
             except HTTPException as exc:
-                assert exc.status_code == 402 and "只读" in str(exc.detail) or "记录" in str(exc.detail), exc.detail
+                assert exc.status_code == 402 and ("只读" in str(exc.detail) or "查看" in str(exc.detail)), exc.detail
 
-            # 今天开始、已跑满 3 次 → 次数用完
-            today = __import__("datetime").date.today().isoformat()
-            (Path(d) / "trial.json").write_text(_json.dumps(
-                {"started_at": today + "T00:00:00", "runs_used": 3}), encoding="utf-8")
+            # 今天开始、已跑满 100 次 → 次数用完
+            today = lic._today().isoformat()
+            _seed_trial(lic, today + "T00:00:00", runs_used=100)
             st = lic.status()
-            assert st["state"] == "expired" and "3 次" in st["reason"], st
+            assert st["state"] == "expired" and "100 次" in st["reason"], st
+
+            # 第 14 天 → 时间到期（哪怕只跑了 1 次）；第 13 天且剩 1 次 → 仍在试用
+            started_14 = (lic._today() - _dt.timedelta(days=14)).isoformat()
+            _seed_trial(lic, started_14 + "T00:00:00", runs_used=1)
+            st = lic.status()
+            assert st["state"] == "expired" and "14 天" in st["reason"], st
+            started_13 = (lic._today() - _dt.timedelta(days=13)).isoformat()
+            _seed_trial(lic, started_13 + "T00:00:00", runs_used=99)
+            st = lic.status()
+            assert st["state"] == "trial" and st["can_run"] and st["trial"]["runs_left"] == 1, st
+            lic.consume_run()  # 原子扣一次
+            st = lic.status()
+            assert st["state"] == "expired" and "100 次" in st["reason"], st
 
             # 只读接口不受影响：授权状态和运行列表都能打开
             from fastapi.testclient import TestClient
@@ -202,16 +225,126 @@ def _license_read_only():
             assert client.get("/api/v1/license/status").status_code == 200
             assert client.get("/api/v1/workflows/tasks").status_code == 200
         finally:
-            if old is None:
-                os.environ.pop("AIXP_LICENSE_DIR", None)
-            else:
-                os.environ["AIXP_LICENSE_DIR"] = old
+            lic._STATE_ROOT_OVERRIDE = old
+
+
+@check("试用状态防重置：三处副本签名校验、删除自动修复、改坏锁定、时钟回拨拦截")
+def _trial_hardening():
+    import datetime as _dt
+    import json as _json
+    from app.core import license as lic
+
+    old = lic._STATE_ROOT_OVERRIDE
+    with tempfile.TemporaryDirectory() as d:
+        lic._STATE_ROOT_OVERRIDE = Path(d)
+        try:
+            _seed_trial(lic, lic._today().isoformat() + "T00:00:00", runs_used=7)
+            points = lic._trial_points()
+            assert len(points) == 3, points
+            assert all(p.is_file() for _k, p in points), "试用状态应写入三处副本"
+            legacy = points[0][1]
+
+            # 1) 删掉主 trial.json：其余两处仍在，状态不重置并自动补齐
+            legacy.unlink()
+            st = lic.status()
+            assert st["state"] == "trial" and st["trial"]["runs_left"] == 93, st
+            assert legacy.is_file(), "删除主文件后没有从其他副本修复"
+
+            # 2) 改主文件想重置次数：签名验不过，锁定试用（不允许洗白重来）
+            raw = _json.loads(legacy.read_text(encoding="utf-8"))
+            raw["data"]["runs_used"] = 0
+            legacy.write_text(_json.dumps(raw), encoding="utf-8")
+            st = lic.status()
+            assert st["state"] == "expired" and "修改或损坏" in st["reason"], st
+            # 锁定标记同步到了三处，后续不能靠删一个文件解锁
+            assert all(p.is_file() for _k, p in points)
+            st2 = lic.status()
+            assert st2["state"] == "expired" and not st2["can_run"], st2
+
+            # 3) 系统日期调回：拦截
+            _seed_trial(lic, lic._today().isoformat() + "T00:00:00", runs_used=1,
+                        last_seen=(lic._today() + _dt.timedelta(days=3)).isoformat())
+            st = lic.status()
+            assert st["state"] == "expired" and "日期被调回" in st["reason"], st
+
+            # 4) 旧版无签名 trial.json 可以平滑迁移，并补齐三处签名副本
+            for _k, p in points:
+                p.unlink(missing_ok=True)
+            legacy.parent.mkdir(parents=True, exist_ok=True)
+            today = lic._today().isoformat()
+            legacy.write_text(_json.dumps({"started_at": today + "T00:00:00", "runs_used": 2}), encoding="utf-8")
+            st = lic.status()
+            assert st["state"] == "trial" and st["trial"]["runs_left"] == 98, st
+            assert all(p.is_file() for _k, p in points), "旧版试用状态没有迁移到三处签名副本"
+
+            # 5) 不再允许环境变量后门改试用参数/目录
+            src = Path(lic.__file__).read_text(encoding="utf-8")
+            for backdoor in ("AIXP_TRIAL_DAYS", "AIXP_TRIAL_RUNS", "AIXP_LICENSE_DIR"):
+                assert backdoor not in src, f"license.py 仍留有环境变量后门 {backdoor}"
+            assert (lic.TRIAL_DAYS, lic.TRIAL_RUNS) == (14, 100), (lic.TRIAL_DAYS, lic.TRIAL_RUNS)
+        finally:
+            lic._STATE_ROOT_OVERRIDE = old
+
+
+@check("正式授权权限：试用期拦截下载/导出/编辑，激活后可下载，到期恢复只读")
+def _license_permissions():
+    import datetime as _dt
+    from unittest.mock import patch
+    from fastapi import HTTPException
+    from fastapi.testclient import TestClient
+    from app.core import license as lic
+
+    old = lic._STATE_ROOT_OVERRIDE
+    with tempfile.TemporaryDirectory() as d:
+        lic._STATE_ROOT_OVERRIDE = Path(d)
+        try:
+            _seed_trial(lic, lic._today().isoformat() + "T00:00:00", runs_used=1)
+            st = lic.status()
+            assert st["state"] == "trial" and st["can_run"] and not st["can_export"], st
+            try:
+                lic.require_licensed("下载报告")
+                raise AssertionError("试用期居然通过了下载权限检查")
+            except HTTPException as exc:
+                assert exc.status_code == 402 and "正式授权" in str(exc.detail), exc.detail
+
+            # 未真正落盘任务时：拦截发生在查找任务之前（402 而不是 404）
+            from main import app
+            client = TestClient(app)
+            assert client.get("/api/v1/workflows/tasks/NOPE/files/report.html").status_code == 402
+            assert client.post("/api/v1/workflows/tasks/NOPE/export-starsky", json={}).status_code == 402
+            assert client.delete("/api/v1/workflows/tasks/NOPE").status_code == 402
+            assert client.get("/api/v1/workflows/starsky/config").status_code == 402
+            # 查看端点与列表/状态不拦截（试运行可看报告）；不存在任务给 404 说明没被授权拦住
+            assert client.get("/api/v1/workflows/tasks/NOPE/view/verdict.json").status_code == 404
+            assert client.get("/api/v1/workflows/tasks").status_code == 200
+
+            # 模拟已授权：应通过权限检查（随后因为任务不存在给 404 / 配置 200）
+            fake_status = {**st, "state": "licensed", "can_run": True, "can_export": True, "can_edit": True}
+            with patch.object(lic, "status", return_value=fake_status):
+                lic.require_licensed("下载报告")
+                assert client.get("/api/v1/workflows/tasks/NOPE/files/report.html").status_code == 404
+                assert client.delete("/api/v1/workflows/tasks/NOPE").status_code == 404
+                assert client.get("/api/v1/workflows/starsky/config").status_code == 200
+
+            # 授权到期：只读，可看历史状态但不可下载/导出/运行
+            _seed_trial(lic, lic._today().isoformat() + "T00:00:00", runs_used=1)
+            expired = {**fake_status, "state": "expired", "can_run": False,
+                       "can_export": False, "can_edit": False, "reason": "授权已到期"}
+            with patch.object(lic, "status", return_value=expired):
+                try:
+                    lic.require_licensed("导出")
+                    raise AssertionError("到期后还能导出")
+                except HTTPException as exc:
+                    assert exc.status_code == 402 and "有效授权" in str(exc.detail), exc.detail
+        finally:
+            lic._STATE_ROOT_OVERRIDE = old
 
 
 @check("发码工具签出的码能验签、能激活、能拒掉别的设备（仅发行方机器）")
 def _license_issue_roundtrip():
     import os
     import subprocess
+    from unittest.mock import patch
     from app.core import license as lic
 
     priv = Path(os.environ.get("AIXP_SIGNING_DIR") or (Path.home() / ".aixp-license-signing")) / "private.pem"
@@ -222,47 +355,46 @@ def _license_issue_roundtrip():
     tool = root / "tools" / "license_key.py"
     if not tool.exists():
         return
+    old = lic._STATE_ROOT_OVERRIDE
     with tempfile.TemporaryDirectory() as d:
-        out = Path(d) / "k.txt"
-        subprocess.run([sys.executable, "-I", str(tool), "issue", "--name", "自检", "--days", "1",
-                        "--any-machine", "--out", str(out)], cwd=str(root), check=True,
-                       capture_output=True, text=True)
-        key = out.read_text(encoding="utf-8").strip()
-        data, error = lic.decode_key(key)
-        assert data and data["n"] == "自检", error
-        wrong = key[:-2] + ("AA" if key[-2:] != "AA" else "BB")
-        assert lic.decode_key(wrong)[0] is None, "改过结尾的码还能用"
-
-        old = os.environ.get("AIXP_LICENSE_DIR")
-        os.environ["AIXP_LICENSE_DIR"] = str(Path(d) / "state")
+        lic._STATE_ROOT_OVERRIDE = Path(d) / "state"
         try:
+            out = Path(d) / "k.txt"
+            subprocess.run([sys.executable, "-I", str(tool), "issue", "--name", "自检", "--days", "1",
+                            "--any-machine", "--out", str(out)], cwd=str(root), check=True,
+                           capture_output=True, text=True)
+            key = out.read_text(encoding="utf-8").strip()
+            data, error = lic.decode_key(key)
+            assert data and data["n"] == "自检", error
+            wrong = key[:-2] + ("AA" if key[-2:] != "AA" else "BB")
+            assert lic.decode_key(wrong)[0] is None, "改过结尾的码还能用"
+
             st = lic.activate(key)
-            assert st["state"] == "licensed" and st["can_run"], st
+            assert st["state"] == "licensed" and st["can_run"] and st["can_export"], st
             lic.require_active("发起选品运行")  # 不抛错
+            lic.require_licensed("下载报告")    # 已授权不抛错
             assert lic.deactivate()["state"] != "licensed"
-        finally:
-            if old is None:
-                os.environ.pop("AIXP_LICENSE_DIR", None)
-            else:
-                os.environ["AIXP_LICENSE_DIR"] = old
 
-        # 绑到别的设备的码，本机激活必须报错
-        out2 = Path(d) / "k2.txt"
-        subprocess.run([sys.executable, "-I", str(tool), "issue", "--name", "别人的机", "--days", "1",
-                        "--device", "1111-2222-3333", "--out", str(out2)], cwd=str(root), check=True,
-                       capture_output=True, text=True)
-        os.environ["AIXP_LICENSE_DIR"] = str(Path(d) / "state2")
-        try:
+            # 模拟链动小铺卡密：前缀走在线核销换回 XZ1，再按离线码激活
+            with patch.object(lic, "redeem_card_key", return_value=key) as redeem:
+                st2 = lic.activate("SSXP-399-AAAA-BBBB-CCCC")
+                assert st2["state"] == "licensed", st2
+                assert redeem.call_count == 1 and redeem.call_args.args[0] == "SSXP-399-AAAA-BBBB-CCCC"
+            assert lic.deactivate()["state"] != "licensed"
+
+            # 绑到别的设备的码，本机激活必须报错
+            out2 = Path(d) / "k2.txt"
+            subprocess.run([sys.executable, "-I", str(tool), "issue", "--name", "别人的机", "--days", "1",
+                            "--device", "1111-2222-3333", "--out", str(out2)], cwd=str(root), check=True,
+                           capture_output=True, text=True)
+            lic._STATE_ROOT_OVERRIDE = Path(d) / "state2"
             try:
                 lic.activate(out2.read_text(encoding="utf-8").strip())
                 raise AssertionError("绑定别的设备的码在本机激活成功了")
             except Exception as exc:  # HTTPException(400)
                 assert getattr(exc, "status_code", None) == 400, exc
         finally:
-            if old is None:
-                os.environ.pop("AIXP_LICENSE_DIR", None)
-            else:
-                os.environ["AIXP_LICENSE_DIR"] = old
+            lic._STATE_ROOT_OVERRIDE = old
 
 
 @check("软性未过项不管几条只降一档，不重复罚分")
@@ -1293,6 +1425,170 @@ def _v4_radar_skill_console():
             r_del = client.delete("/api/v1/radar/skills/test-feed")
             assert r_del.status_code == 200 and not any(x["id"] == "test-feed" for x in ss.list_skills())
             assert client.get("/api/v1/evolution/feeds").status_code == 200
+
+
+@check("v4.2 MCP 知情同意：默认不自动读取外部配置；首次弹窗可导入所选或跳过")
+def _v4_mcp_consent():
+    import json
+    from unittest.mock import patch
+    from fastapi.testclient import TestClient
+    from main import app
+    from app.core import mcp_import, mcp_client
+    from app.api.v1 import mcp as mcp_api
+    from app.core.settings_store import settings_store
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        codex = root / "config.toml"
+        codex.write_text('[mcp_servers.sif-test]\nurl = "https://mcp.example/mcp"\n', encoding="utf-8")
+        zcode = root / "zcode.json"
+        zcode.write_text(json.dumps({"mcp": {"servers": {
+            "sorftime-demo": {"url": "https://sorftime.example/mcp"},
+            "sif-test-dup": {"url": "https://mcp.example/mcp"},
+        }}}), encoding="utf-8")
+        # 内存 settings_store，避免改动真实 config/local/settings.json
+        mem = {"llm": {"providers": {}}, "connectors": {"custom": []}, "onboarding": {"mcp_consent": ""}}
+
+        def fake_get(*path, default=None):
+            node = mem
+            for k in path:
+                if not isinstance(node, dict) or k not in node:
+                    return default
+                node = node[k]
+            import copy
+            return copy.deepcopy(node)
+
+        def fake_set(*path_and_value):
+            *path, value = path_and_value
+            node = mem
+            for k in path[:-1]:
+                node = node.setdefault(k, {})
+            node[path[-1]] = value
+
+        with (patch.object(mcp_import, "_locations", return_value=[
+                  ("Codex", codex, "mcp_servers"), ("ZCode", zcode, "mcp.servers")]),
+              patch.object(settings_store, "get", side_effect=fake_get),
+              patch.object(settings_store, "set", side_effect=fake_set),
+              patch.object(mcp_client, "CLAUDE_CONFIG_PATH", root / "no-claude.json"),
+              patch.object(mcp_client, "ZCODE_CONFIG_PATH", root / "no-zcode.json")):
+            # 1) 不读外部 Agent 配置：只有用户导入进 connectors.custom 才会进注册表
+            assert mcp_client.discover_mcp_servers() == {}
+            client = TestClient(app)
+            r = client.get("/api/v1/mcp/onboarding")
+            assert r.status_code == 200
+            d = r.json()
+            assert d["decided"] is False and d["ready_count"] == 2, d
+            ids = {x["id"] for x in d["items"] if x["status"] == "ready"}
+            assert ids == {"sif-test", "sorftime-demo"}, ids  # 重复的 sif-test-dup 被折叠
+            # 2) 选“先不配置”：不导入任何外部密钥
+            r_skip = client.post("/api/v1/mcp/onboarding", json={"action": "skip"})
+            assert r_skip.status_code == 200 and r_skip.json()["added"] == []
+            assert mem["onboarding"]["mcp_consent"] == "skipped" and mem["connectors"]["custom"] == []
+            # 3) 重新决策：明确导入所选 → 复制到本地 custom，并标记已决策
+            mem["onboarding"]["mcp_consent"] = ""
+            token = next(x["token"] for x in d["items"] if x["id"] == "sif-test" and x["status"] == "ready")
+            r_imp = client.post("/api/v1/mcp/onboarding", json={"action": "import", "tokens": [token]})
+            assert r_imp.status_code == 200 and r_imp.json()["added"] == ["sif-test"], r_imp.text
+            assert mem["onboarding"]["mcp_consent"] == "imported"
+            custom = mem["connectors"]["custom"]
+            assert len(custom) == 1 and custom[0]["id"] == "sif-test" and custom[0]["imported_from"] == "Codex"
+            assert client.get("/api/v1/mcp/onboarding").json()["decided"] is True
+
+
+@check("v4.2 内置 1688 本地 MCP：随包源码/安装器登记/发布包清单与模型兼容配置")
+def _v4_bundled_1688():
+    import importlib.util
+    import json as _json
+    from unittest.mock import AsyncMock, patch
+    root = Path(__file__).resolve().parents[1]
+    for rel in ("1688_mcp/server.py", "1688_mcp/install.py", "1688_mcp/requirements.txt",
+                "1688_mcp/smoke_test.py", "安装1688本地MCP.bat", "安装1688本地MCP.command"):
+        assert (root / rel).is_file(), rel
+    server = (root / "1688_mcp/server.py").read_text(encoding="utf-8")
+    for needle in ("def search_offers", "def get_offer", "def login_1688", "cached_ok", "_acquire_launch_lock"):
+        assert needle in server, needle
+    reqs = (root / "1688_mcp/requirements.txt").read_text(encoding="utf-8")
+    assert "mcp" in reqs and "playwright" in reqs
+
+    spec = importlib.util.spec_from_file_location("aixp_1688_install", root / "1688_mcp/install.py")
+    ins = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ins)
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        (t / "config/local").mkdir(parents=True)
+        (t / "config/local/settings.json").write_text(_json.dumps({
+            "llm": {"providers": {"deepseek": {"api_key": "keep"}}},
+            "connectors": {"custom": [{"id": "sif", "name": "SIF", "transport": "http", "url": "https://mcp.example/mcp"}]},
+        }), encoding="utf-8")
+        ins.copy_source(t, log=lambda *_: None)
+        assert (t / "data_storage/1688_mcp/server.py").is_file()
+        assert (t / "data_storage/1688_mcp/smoke_test.py").is_file()
+        entry = ins.register_connector(t)
+        assert entry["id"] == "1688_scraper" and entry["connector"] == "1688_scraper"
+        assert entry["command"].endswith(("python", "python.exe")) and entry["args"][0].endswith("server.py")
+        ins.register_connector(t)  # 幂等：不重复登记，且保留其他配置
+        saved = _json.loads((t / "config/local/settings.json").read_text(encoding="utf-8"))
+        customs = saved["connectors"]["custom"]
+        assert [c["id"] for c in customs].count("1688_scraper") == 1 and any(c["id"] == "sif" for c in customs)
+        assert saved["llm"]["providers"]["deepseek"]["api_key"] == "keep"
+        st = ins.status(t)
+        assert st["source_present"] and st["registered"] and st["runtime_dir"].endswith("1688_mcp")
+
+    spec2 = importlib.util.spec_from_file_location("pkg_rel_v42", root / "tools/package_release.py")
+    pkg = importlib.util.module_from_spec(spec2)
+    spec2.loader.exec_module(pkg)
+    mac = {p.as_posix() for p in pkg.collect("mac")}
+    win = {p.as_posix() for p in pkg.collect("windows")}
+    assert {"1688_mcp/server.py", "1688_mcp/install.py", "安装1688本地MCP.command"} <= mac, sorted(mac)[:30]
+    assert {"1688_mcp/server.py", "1688_mcp/install.py", "安装1688本地MCP.bat"} <= win, sorted(win)[:30]
+
+    # OpenAI 兼容：可保存手动模型 ID；测试未指定模型时按可用列表选第一个，而非固定 gpt-4o
+    from app.core.llm_gateway import LLMGateway
+    gw = LLMGateway()
+    saved_calls = []
+    with patch("app.core.llm_gateway.settings_store.get", return_value={}), \
+         patch("app.core.llm_gateway.settings_store.set", side_effect=lambda *a: saved_calls.append(a)):
+        gw.update_provider("openai", api_key="k", base_url="https://api.moonshot.cn/v1", models=["kimi-k2"])
+    assert saved_calls and saved_calls[0][-1]["models"] == ["kimi-k2"]
+    with patch.object(gw, "provider_config", return_value={
+            "name": "OpenAI 兼容服务", "base_url": "https://api.moonshot.cn/v1", "api_key": "k",
+            "needs_key": True, "models": ["gpt-4o", "gpt-4o-mini"]}), \
+         patch.object(gw, "list_models", AsyncMock(return_value=[{"id": "kimi-k2"}])), \
+         patch.object(gw, "chat", AsyncMock(return_value={"model": "kimi-k2"})) as chat:
+        import asyncio as _asyncio
+        res = _asyncio.run(gw.test_connection("openai"))
+        assert res["status"] == "success" and res["model"] == "kimi-k2", res
+        assert chat.await_args.kwargs["model"] == "kimi-k2"
+
+
+@check("v4.2 启动器端口占用保护：8006 被 Orca 等外部进程占用时拒绝复用")
+def _v4_launcher_port_guard():
+    import io
+    import contextlib
+    from unittest.mock import patch
+    import desktop_launcher as dl
+    buf = io.StringIO()
+    with (patch.object(dl, "MANAGER", None),
+          patch.object(dl, "is_port_in_use", return_value=True),
+          patch.object(dl, "is_healthy", return_value=True),
+          patch.object(dl, "_is_our_running_backend", return_value=False),
+          patch.object(dl, "_listening_pids", return_value=[53412]),
+          patch.object(dl, "_process_desc", return_value="pid 53412 Orca.exe (C:\\Orca\\Orca.exe)"),
+          patch.object(dl, "ensure_env", side_effect=AssertionError("不应继续启动环境"))):
+        with contextlib.redirect_stdout(buf):
+            ok = dl.start()
+    out = buf.getvalue()
+    assert ok is False and "Orca.exe" in out and "拒绝复用" in out, out
+    # 本安装目录后端已在跑时才复用
+    buf2 = io.StringIO()
+    with (patch.object(dl, "MANAGER", None),
+          patch.object(dl, "is_port_in_use", return_value=True),
+          patch.object(dl, "_is_our_running_backend", return_value=True),
+          patch.object(dl, "read_pid", return_value=None),
+          patch.object(dl, "_adopt_pid", return_value=12345) as adopt):
+        with contextlib.redirect_stdout(buf2):
+            ok2 = dl.start()
+    assert ok2 is True and adopt.call_count == 1 and "直接复用" in buf2.getvalue(), buf2.getvalue()
 
 
 def main() -> int:

@@ -107,7 +107,8 @@ class LLMGateway:
         return (not cfg.get("needs_key")) or bool(cfg.get("api_key"))
 
     def update_provider(self, provider_id: str, api_key: Optional[str] = None,
-                        base_url: Optional[str] = None) -> None:
+                        base_url: Optional[str] = None,
+                        models: Optional[List[str]] = None) -> None:
         if provider_id == "cockpit":
             raise LLMError("请在 Cockpit Tools 中管理本机 API 服务")
         if provider_id not in _PROVIDER_DEFAULTS:
@@ -117,6 +118,10 @@ class LLMGateway:
             saved["api_key"] = api_key.strip()
         if base_url:
             saved["base_url"] = base_url.strip()
+        if models is not None:
+            clean = [str(m).strip() for m in models if str(m).strip()][:20]
+            if clean:
+                saved["models"] = clean
         settings_store.set("llm", "providers", provider_id, saved)
         self._model_cache.pop(provider_id, None)
         logger.info("已保存模型服务商配置: %s", provider_id)
@@ -296,12 +301,20 @@ class LLMGateway:
         started = time.perf_counter()
         try:
             cfg = self.provider_config(provider_id)
-            target = model or (cfg.get("models") or [""])[0]
-            if provider_id == "cockpit" and not model:
-                models = await self.list_models(provider_id, refresh=True)
-                if not models:
-                    raise LLMUnavailable("Cockpit Tools 没有返回可用的对话模型")
-                target = next((m["id"] for m in models if m["id"] == "gpt-6-luna"), models[0]["id"])
+            target = model or ""
+            if not target and provider_id in ("cockpit", "magpie", "openai", "ollama", "deepseek", "glm"):
+                try:
+                    models = await self.list_models(provider_id, refresh=True)
+                    if provider_id == "cockpit":
+                        target = next((m["id"] for m in models if m["id"] == "gpt-6-luna"), models[0]["id"] if models else "")
+                    elif models:
+                        target = models[0]["id"]
+                except Exception:
+                    models = []
+            if not target:
+                target = (cfg.get("models") or [""])[0]
+            if not target:
+                raise LLMUnavailable("没有可测试的可用模型")
             res = await self.chat([{"role": "user", "content": "只回复：OK"}], provider_id=provider_id,
                                   model=target, max_tokens=16, timeout=30.0)
             return {"status": "success", "provider": provider_id, "model": res["model"],

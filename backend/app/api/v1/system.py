@@ -5,16 +5,23 @@
 """
 import asyncio
 import datetime
+import os
 import time
 from typing import Any, Dict, List
 
 from fastapi import APIRouter
 
+from app.core.config import settings
 from app.core.connectors import connector_registry
 from app.core.llm_gateway import llm_gateway
 from app.core.redact import redact
 
 router = APIRouter(prefix="/system", tags=["系统"])
+
+
+@router.get("/instance", summary="本机后端身份（启动器用来确认 8006 上确实是本安装目录的后端）")
+async def instance_identity():
+    return {"app": "aixp", "backend_dir": str((settings.BASE_DIR / "backend").resolve()), "pid": os.getpid()}
 
 # 一次完整选品需要的数据，按「能力组」而不是按某个牌子要求：有其一即可
 _GROUPS: List[Dict[str, Any]] = [

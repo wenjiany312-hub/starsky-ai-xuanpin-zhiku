@@ -57,23 +57,90 @@ class SyncRequest(BaseModel):
     tokens: List[str] = Field(..., min_length=1, max_length=100)
 
 
+class McpOnboardingRequest(BaseModel):
+    action: str = Field(..., description="import=导入所选/全部可用本机 MCP；skip=先不配置")
+    tokens: Optional[List[str]] = Field(None, description="action=import 时可指定要导入的扫描 token；不传则导入全部可用项")
+
+
 def _refresh():
     reg = mcp_client_pool.refresh_registry()
     connector_registry.clear_cache()
     return reg
 
 
+def _discovery_preview():
+    custom = settings_store.get("connectors", "custom", default=[]) or []
+    preview, choices = mcp_import.scan(discover_mcp_servers(), custom)
+    return preview, choices, custom
+
+
+def _unique_ready_preview(preview: Dict[str, Any]) -> Dict[str, Any]:
+    """同一服务在多个 Agent 配置里重复出现时只保留首个可导入项，避免默认全选冲突。"""
+    seen = set()
+    items = []
+    for item in preview.get("items") or []:
+        if item.get("status") == "ready":
+            key = str(item.get("connector") or item.get("id") or "").casefold()
+            if key in seen:
+                continue
+            seen.add(key)
+        items.append(item)
+    return {**preview, "items": items}
+
+
+@router.get("/onboarding", summary="首次启动知情确认：列出本机已配置的其他 Agent MCP（未导入前不会生效）")
+async def mcp_onboarding_state():
+    state = str(settings_store.get("onboarding", "mcp_consent", default="") or "")
+    preview, _choices, _custom = _discovery_preview()
+    preview = _unique_ready_preview(preview)
+    ready = [x for x in preview["items"] if x["status"] == "ready"]
+    return {
+        "decided": state in ("imported", "skipped"),
+        "choice": state,
+        "ready_count": len(ready),
+        "hosts": preview["hosts"],
+        "items": preview["items"],
+    }
+
+
+@router.post("/onboarding", summary="提交知情选择：导入本机已发现的 MCP，或先不配置（稍后可在数据源页手动接入）")
+async def mcp_onboarding_submit(req: McpOnboardingRequest):
+    action = (req.action or "").strip().lower()
+    if action == "skip":
+        settings_store.set("onboarding", "mcp_consent", "skipped")
+        return {"ok": True, "action": "skip", "added": []}
+    if action != "import":
+        raise HTTPException(status_code=400, detail="action 只支持 import 或 skip")
+    preview, choices, custom = _discovery_preview()
+    preview = _unique_ready_preview(preview)
+    if req.tokens is not None:
+        tokens = [t for t in dict.fromkeys(req.tokens) if t in choices]
+        if not tokens:
+            raise HTTPException(status_code=409, detail="所选 MCP 已变化或不存在，请重新扫描")
+    else:
+        tokens = [x["token"] for x in preview["items"] if x["status"] == "ready" and x["token"] in choices]
+    if not tokens:
+        settings_store.set("onboarding", "mcp_consent", "skipped")
+        return {"ok": True, "action": "import", "added": []}
+    try:
+        selected = mcp_import.select(tokens, choices)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    settings_store.set("connectors", "custom", custom + selected)
+    _refresh()
+    settings_store.set("onboarding", "mcp_consent", "imported")
+    return {"ok": True, "action": "import", "added": [s["id"] for s in selected]}
+
+
 @router.get("/discovery", summary="扫描本机其他 Agent 的 MCP 配置，不启动任何程序")
 async def scan_hosts():
-    custom = settings_store.get("connectors", "custom", default=[]) or []
-    preview, _ = mcp_import.scan(discover_mcp_servers(), custom)
+    preview, _choices, _custom = _discovery_preview()
     return preview
 
 
-@router.post("/discovery/sync", summary="从本机同步选中项，不覆盖已有服务")
+@router.post("/discovery/sync", summary="从本机同步选中项（需用户明确选择；不覆盖已有服务）")
 async def sync_hosts(req: SyncRequest):
-    custom = settings_store.get("connectors", "custom", default=[]) or []
-    _, choices = mcp_import.scan(discover_mcp_servers(), custom)
+    _preview, choices, custom = _discovery_preview()
     try:
         selected = mcp_import.select(req.tokens, choices)
     except ValueError as exc:
@@ -128,7 +195,7 @@ async def list_servers():
     return [{"id": sid, **_mask(spec)} for sid, spec in mcp_client_pool.registry.items()]
 
 
-@router.post("/servers/refresh", summary="重新读取 ~/.claude.json、ZCode 与本地自定义配置")
+@router.post("/servers/refresh", summary="重新读取本机已导入/自定义 MCP 配置")
 async def refresh_servers():
     reg = _refresh()
     return {"count": len(reg), "servers": list(reg)}

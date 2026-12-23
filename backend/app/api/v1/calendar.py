@@ -34,7 +34,7 @@ async def get_brainstorm_history(limit: int = Query(20, ge=1, le=50)):
     return calendar_service.list_brainstorms(limit=limit)
 
 
-@router.post("/brainstorm", summary="发起「国家×节日档期×雷达热词」礼品头脑风暴（不扣减 3 次试用选品额度）")
+@router.post("/brainstorm", summary="发起「国家×节日档期×雷达热词」礼品头脑风暴（不扣减试用选品运行额度）")
 async def run_holiday_brainstorm(req: BrainstormRequest):
     license_service.require_active("使用选品日历礼品头脑风暴")
     if not any(ev["id"] == req.event_id for ev in calendar_service.load_calendar(req.site)["events"]):

@@ -1,16 +1,25 @@
-"""离线授权码：到期日 + 设备绑定，自己给自己发码，不需要联网、不需要服务器。
+"""离线授权码 + 试用状态：到期日、设备绑定、防重置校验，自己发码不需要联网。
 
 授权码形如 ``XZ1.<base64url 载荷>.<base64url 签名>``：
 - 载荷是一小段 JSON（版本 / 套餐 / 客户名 / 到期日 / 绑定设备码）；
-- 签名用 RSA-2048 + SHA-256，私钥只在卖家的电脑上（见 tools/license/），
+- 签名用 RSA-2048 + SHA-256，私钥只在卖家的电脑上（见 tools/license_key.py），
   公钥（模数）编在这里，所以买家手上只有公钥，**伪造不出**新授权码；
 - 签名覆盖的是 ``XZ1.<载荷>`` 这段字面量本身，不做 JSON 规范化，改一个字符就失效。
 
-到期后只读：拦住的只是「发起运行 / 让模型干活」这类入口，历史记录、报告、
-证据、下载全部照常可看——用户花钱买过的数据不能被锁住。
+链动小铺售卖的激活卡密（``SSXP-399-XXXX-XXXX-XXXX``）不走离线验签：
+- 软件把卡密 + 本机设备码发给官网 ``/api/v1/license/redeem`` 在线核销；
+- 核销成功后服务器用同一把 RSA 私钥签出绑定本机设备码的 XZ1 授权码，
+  软件再按离线码验签保存；之后日常使用仍可完全离线。
 
-试用：第一次打开软件自动起算，天数与次数先到先得，默认 7 天 / 3 次。
-试用状态记在用户主目录（不是软件目录），换一个软件文件夹不会重置。
+试用：第一次打开软件自动起算，天数与次数先到先得，默认 14 天 / 100 次。
+试用状态会带设备绑定的 HMAC 签名，同时保存在用户目录 / 应用数据目录 / 系统偏好
+（Windows 注册表、macOS defaults）三处，取最早开始日期与最高已用次数；删除或篡改
+其中一处会被其余副本修复，全部被改坏则停止试用。
+
+权限分层：
+- 试用期内可配置模型与数据源、在次数/天数内运行并查看已有记录与报告；
+- 下载报告/数据、导出、编辑/删除记录属于「正式授权」权限，需激活有效授权码；
+- 到期后只读：保留查看，拦截运行、下载、导出、编辑等入口。
 """
 from __future__ import annotations
 
@@ -23,14 +32,16 @@ import platform
 import re
 import subprocess
 import sys
+import threading
+import urllib.error
+import urllib.request
 import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException
 
-from app.core.jsonio import read_json, write_json
 from app.core.logger import logger
 
 # ---------------- 发行方密钥（公钥） ----------------
@@ -48,23 +59,40 @@ PUBLIC_MODULUS_HEX = (
 PUBLIC_EXPONENT = 65537
 
 KEY_PREFIX = "XZ1"
-TRIAL_DAYS = int(os.environ.get("AIXP_TRIAL_DAYS") or 7)
-TRIAL_RUNS = int(os.environ.get("AIXP_TRIAL_RUNS") or 3)
+CARD_PREFIX = "SSXP-"
+CARD_REDEEM_URL = "https://starskyai.cc/api/v1/license/redeem"
+CARD_REDEEM_TIMEOUT = 20
+
+# 固定值，不再允许用环境变量改试用天数/次数或授权目录，避免成为绕过入口。
+TRIAL_DAYS = 14
+TRIAL_RUNS = 100
 
 _DIGEST_INFO_SHA256 = bytes.fromhex("3031300d060960864801650304020105000420")
 _N = int(PUBLIC_MODULUS_HEX, 16)
 _K = (len(PUBLIC_MODULUS_HEX) + 1) // 2  # 签名长度 256 字节
 
+_TRIAL_STATE_VERSION = 1
+_TRIAL_HMAC_SALT = b"starsky-aixp-trial-state-v1|selection-lab|do-not-edit"
+_STATE_LOCK = threading.RLock()
+
+# 仅供自检测试把三处状态重定向到临时目录；正式运行永远是 None，不读任何环境变量。
+_STATE_ROOT_OVERRIDE: Optional[Path] = None
+
 _device_cache: Optional[str] = None
 
 
-# ---------------- 目录与文件 ----------------
+# ---------------- 目录与状态落点 ----------------
+
+def _state_root() -> Optional[Path]:
+    override = _STATE_ROOT_OVERRIDE
+    return Path(override) if override is not None else None
+
 
 def license_dir() -> Path:
-    """授权与试用状态放用户主目录：换一个软件文件夹、重装到别处都不会重置试用。"""
-    raw = os.environ.get("AIXP_LICENSE_DIR")
-    if raw:
-        return Path(raw).expanduser()
+    """授权与试用主目录：放用户主目录，换软件文件夹、重装到别处都不会重置。"""
+    root = _state_root()
+    if root is not None:
+        return root / "legacy"
     return Path.home() / ".aixp-license"
 
 
@@ -72,8 +100,29 @@ def _license_file() -> Path:
     return license_dir() / "license.json"
 
 
-def _trial_file() -> Path:
-    return license_dir() / "trial.json"
+def _app_data_dir() -> Path:
+    root = _state_root()
+    if root is not None:
+        return root / "appdata"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "StarskyAI"
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local")
+        return Path(base) / "StarskyAI"
+    return Path.home() / ".local" / "share" / "starskyai"
+
+
+def _trial_pref_file() -> Path:
+    """测试重定向时第三处副本也用文件，避免污染真实系统偏好。"""
+    return _app_data_dir() / "prefs_trial_state.json"
+
+
+def _trial_points() -> List[Tuple[str, Path]]:
+    return [
+        ("legacy", license_dir() / "trial.json"),
+        ("appdata", _app_data_dir() / "trial_state.json"),
+        ("prefs", _trial_pref_file()),
+    ]
 
 
 # ---------------- 设备码 ----------------
@@ -146,7 +195,7 @@ def rsa_verify(message: bytes, signature: bytes) -> bool:
 
 
 def decode_key(text: str) -> Tuple[Optional[Dict[str, Any]], str]:
-    """验签并解析授权码。返回 (载荷, 错误说明)，成功时错误说明为空串。"""
+    """验签并解析 XZ1 授权码。返回 (载荷, 错误说明)，成功时错误说明为空串。"""
     raw = re.sub(r"\s+", "", text or "")
     if not raw:
         return None, "请先粘贴授权码"
@@ -173,45 +222,29 @@ def decode_key(text: str) -> Tuple[Optional[Dict[str, Any]], str]:
     return data, ""
 
 
-# ---------------- 状态 ----------------
+# ---------------- 状态：时间 ----------------
 
 def _today() -> date:
     return date.today()
 
 
+def _now_iso() -> str:
+    return datetime.now().isoformat(timespec="seconds")
+
+
+# ---------------- 授权文件 ----------------
+
 def _read_license() -> Optional[str]:
-    data = read_json(_license_file(), default={}, strict=False)
+    path = _license_file()
+    try:
+        raw = path.read_text(encoding="utf-8")
+        data = json.loads(raw)
+    except (OSError, ValueError):
+        return None
     if not isinstance(data, dict):
         return None
     key = str(data.get("key") or "").strip()
     return key or None
-
-
-def _read_trial(create: bool = False) -> Dict[str, Any]:
-    path = _trial_file()
-    data = read_json(path, default={}, strict=False)
-    if not isinstance(data, dict) or not data.get("started_at"):
-        data = {"started_at": datetime.now().isoformat(timespec="seconds"), "runs_used": 0}
-        if create:
-            try:
-                write_json(path, data, private=True)
-            except OSError as exc:
-                logger.warning("试用状态写不进去（%s），本次按新试用处理", exc)
-    if not isinstance(data.get("runs_used"), int):
-        data["runs_used"] = 0
-    return data
-
-
-def _touch_trial(data: Dict[str, Any]) -> None:
-    """每天首次打开时记一笔最近日期，用来发现「把系统时间调回去续试用」。"""
-    today = _today().isoformat()
-    if data.get("last_seen") == today:
-        return
-    data["last_seen"] = today
-    try:
-        write_json(_trial_file(), data, private=True)
-    except OSError as exc:
-        logger.warning("试用状态写不进去：%s", exc)
 
 
 def _licensed_status(key: str) -> Dict[str, Any]:
@@ -234,92 +267,499 @@ def _licensed_status(key: str) -> Dict[str, Any]:
             "days_left": days_left, "reason": ""}
 
 
-def _trial_status() -> Dict[str, Any]:
-    data = _read_trial(create=True)
-    try:
-        started = datetime.fromisoformat(str(data["started_at"])).date()
-    except ValueError:
-        started = _today()
-        data["started_at"] = datetime.now().isoformat(timespec="seconds")
-    days_left = (started + timedelta(days=TRIAL_DAYS) - _today()).days
-    runs_left = max(0, TRIAL_RUNS - int(data.get("runs_used") or 0))
-    reason = ""
-    if days_left <= 0:
-        reason = f"{TRIAL_DAYS} 天试用期已结束"
-    elif runs_left <= 0:
-        reason = f"{TRIAL_RUNS} 次试用运行已用完"
-    last_seen = str(data.get("last_seen") or "")
-    if last_seen:
-        try:
-            if _today() < date.fromisoformat(last_seen) - timedelta(days=1):
-                days_left, runs_left = 0, 0
-                reason = "检测到系统日期被调回，试用已停止"
-        except ValueError:
-            pass
-    _touch_trial(data)
-    return {"days_left": max(0, days_left), "runs_left": runs_left,
-            "days": TRIAL_DAYS, "runs": TRIAL_RUNS,
-            "started_at": str(data.get("started_at") or ""), "reason": reason}
+# ---------------- 试用状态：签名 + 多点存储 ----------------
 
+def _trial_hmac_key() -> bytes:
+    material = _TRIAL_HMAC_SALT + b"|" + normalize_device(device_code()).encode("ascii")
+    return hashlib.sha256(material).digest()
+
+
+def _canonical_json(data: Dict[str, Any]) -> bytes:
+    return json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def _sign_trial(data: Dict[str, Any]) -> str:
+    sig = hmac.new(_trial_hmac_key(), _canonical_json(data), hashlib.sha256).hexdigest()
+    return json.dumps({"sig": sig, "data": data}, ensure_ascii=False, separators=(",", ":"))
+
+
+def _new_trial_state(started_at: Optional[str] = None, runs_used: int = 0) -> Dict[str, Any]:
+    now = _now_iso()
+    today = _today().isoformat()
+    return {
+        "v": _TRIAL_STATE_VERSION,
+        "install_id": uuid.uuid4().hex,
+        "started_at": started_at or now,
+        "runs_used": max(0, int(runs_used)),
+        "last_seen": today,
+        "last_run_at": "",
+    }
+
+
+def _validate_trial_data(raw: Any) -> Optional[Dict[str, Any]]:
+    if not isinstance(raw, dict) or not raw.get("started_at"):
+        return None
+    try:
+        datetime.fromisoformat(str(raw["started_at"]))
+    except ValueError:
+        return None
+    runs = raw.get("runs_used")
+    if not isinstance(runs, int) or isinstance(runs, bool) or runs < 0:
+        return None
+    out = {
+        "v": _TRIAL_STATE_VERSION,
+        "install_id": str(raw.get("install_id") or uuid.uuid4().hex),
+        "started_at": str(raw["started_at"]),
+        "runs_used": runs,
+        "last_seen": str(raw.get("last_seen") or str(raw["started_at"])[:10]),
+        "last_run_at": str(raw.get("last_run_at") or ""),
+    }
+    try:
+        date.fromisoformat(out["last_seen"])
+    except ValueError:
+        out["last_seen"] = str(raw["started_at"])[:10]
+    if raw.get("tampered"):
+        out["tampered"] = True
+    return out
+
+
+def _parse_state_blob(raw: str) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """返回 (状态, 数据)：状态为 valid / unsigned / invalid。"""
+    text = (raw or "").strip()
+    if not text:
+        return "empty", None
+    try:
+        obj = json.loads(text)
+    except ValueError:
+        return "invalid", None
+    if isinstance(obj, dict) and "sig" in obj and "data" in obj:
+        data = _validate_trial_data(obj.get("data"))
+        if data is None:
+            return "invalid", None
+        expected = hmac.new(_trial_hmac_key(), _canonical_json(data), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(str(obj.get("sig") or ""), expected):
+            return "invalid", None
+        return "valid", data
+    # 兼容 v4.2.x 及更早版本的无签名 trial.json：只在没有任何已签名副本时迁移一次。
+    data = _validate_trial_data(obj)
+    if data is not None:
+        return "unsigned", data
+    return "invalid", None
+
+
+def _read_plain_file(path: Path) -> Optional[str]:
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+
+
+def _read_os_pref() -> Optional[str]:
+    override = _state_root()
+    if override is not None:
+        return _read_plain_file(_trial_pref_file())
+    if os.name == "nt":
+        try:
+            import winreg  # noqa: PLC0415
+
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\StarskyAI\AIXuanPin") as key:
+                value, _typ = winreg.QueryValueEx(key, "TrialState")
+                return str(value)
+        except Exception:  # noqa: BLE001
+            return None
+    if sys.platform == "darwin":
+        try:
+            out = subprocess.run(
+                ["defaults", "read", "com.starsky.aixp.trial", "TrialState"],
+                capture_output=True, text=True, timeout=5,
+            )
+            if out.returncode == 0:
+                return out.stdout.strip() or None
+            return None
+        except Exception:  # noqa: BLE001
+            return None
+    return _read_plain_file(Path.home() / ".config" / "starskyai" / "trial_state.json")
+
+
+def _write_os_pref(blob: str) -> None:
+    override = _state_root()
+    if override is not None:
+        path = _trial_pref_file()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(blob, encoding="utf-8")
+        return
+    if os.name == "nt":
+        import winreg  # noqa: PLC0415
+
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\StarskyAI\AIXuanPin") as key:
+            winreg.SetValueEx(key, "TrialState", 0, winreg.REG_SZ, blob)
+        return
+    if sys.platform == "darwin":
+        subprocess.run(
+            ["defaults", "write", "com.starsky.aixp.trial", "TrialState", "-string", blob],
+            capture_output=True, text=True, timeout=5, check=True,
+        )
+        return
+    path = Path.home() / ".config" / "starskyai" / "trial_state.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(blob, encoding="utf-8")
+
+
+def _write_point(kind: str, path: Path, blob: str) -> None:
+    if kind == "prefs":
+        _write_os_pref(blob)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(blob, encoding="utf-8")
+    try:
+        os.chmod(tmp, 0o600)
+    except OSError:
+        pass
+    os.replace(tmp, path)
+
+
+def _read_point(kind: str, path: Path) -> Optional[str]:
+    if kind == "prefs":
+        return _read_os_pref()
+    return _read_plain_file(path)
+
+
+def _merge_trial_states(states: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """多份副本取最严格的一份：最早开始、最高已用次数、最晚最后出现日期。"""
+    def _started(s: Dict[str, Any]) -> datetime:
+        return datetime.fromisoformat(str(s["started_at"]))
+
+    ordered = sorted(states, key=_started)
+    base = dict(ordered[0])
+    started = min(_started(s) for s in states)
+    base["started_at"] = started.isoformat(timespec="seconds")
+    base["install_id"] = str(ordered[0].get("install_id") or uuid.uuid4().hex)
+    base["runs_used"] = max(int(s.get("runs_used") or 0) for s in states)
+    base["last_seen"] = max(str(s.get("last_seen") or "") for s in states) or _today().isoformat()
+    base["last_run_at"] = max(str(s.get("last_run_at") or "") for s in states)
+    base["v"] = _TRIAL_STATE_VERSION
+    if any(s.get("tampered") for s in states):
+        base["tampered"] = True
+    return base
+
+
+def _sync_trial_points(data: Dict[str, Any], raw_by_kind: Optional[Dict[str, str]] = None) -> None:
+    blob = _sign_trial(data)
+    for kind, path in _trial_points():
+        if raw_by_kind is not None and raw_by_kind.get(kind) == blob:
+            continue
+        try:
+            _write_point(kind, path, blob)
+        except Exception as exc:  # noqa: BLE001  某一处写不进去（权限/注册表）不能拖垮其余副本
+            logger.warning("试用状态写入失败（%s）：%s", kind, exc)
+
+
+def _load_trial_state(create: bool = False) -> Tuple[Optional[Dict[str, Any]], Dict[str, Any]]:
+    """读取并合并三处试用状态；返回 (状态, 元信息)。元信息含 tampered / created。"""
+    raw_by_kind: Dict[str, str] = {}
+    valid: List[Dict[str, Any]] = []
+    unsigned: List[Dict[str, Any]] = []
+    invalid_present = False
+    for kind, path in _trial_points():
+        raw = _read_point(kind, path)
+        if raw:
+            raw_by_kind[kind] = raw
+        state, data = _parse_state_blob(raw or "")
+        if state == "valid" and data is not None:
+            valid.append(data)
+        elif state == "unsigned" and data is not None:
+            unsigned.append(data)
+        elif state == "invalid":
+            invalid_present = True
+
+    if valid:
+        # 旧版无签名副本只在升级迁移场景存在；一并纳入合并（取最早/最多，不会放宽）。
+        merged = _merge_trial_states(valid + unsigned if unsigned else valid)
+        if invalid_present:
+            merged["tampered"] = True  # 任一副本被改坏：保留锁定标记并同步到三处
+        _sync_trial_points(merged, raw_by_kind)
+        return merged, {"tampered": invalid_present, "created": False}
+
+    if unsigned:
+        # 兼容旧版 trial.json：迁移成带签名并补齐三处副本。
+        merged = _merge_trial_states(unsigned)
+        if invalid_present:
+            merged["tampered"] = True
+        _sync_trial_points(merged)
+        return merged, {"tampered": invalid_present, "created": False}
+
+    if invalid_present:
+        # 存在被改坏的状态且没有任何可恢复副本：锁定试用，不重新起算。
+        locked = _new_trial_state(started_at="2000-01-01T00:00:00", runs_used=TRIAL_RUNS)
+        locked["tampered"] = True
+        locked["last_seen"] = _today().isoformat()
+        _sync_trial_points(locked)
+        return locked, {"tampered": True, "created": False}
+
+    if not create:
+        return None, {"tampered": False, "created": False}
+    fresh = _new_trial_state()
+    _sync_trial_points(fresh)
+    return fresh, {"tampered": False, "created": True}
+
+
+def _attempt_trial_write(fn) -> None:
+    try:
+        fn()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("试用状态保存失败：%s", exc)
+
+
+def _trial_status() -> Dict[str, Any]:
+    with _STATE_LOCK:
+        data, meta = _load_trial_state(create=True)
+        if data is None:
+            data = _new_trial_state()
+        started = datetime.fromisoformat(str(data["started_at"])).date()
+        today = _today()
+        last_seen_raw = str(data.get("last_seen") or started.isoformat())
+        try:
+            last_seen = date.fromisoformat(last_seen_raw)
+        except ValueError:
+            last_seen = started
+
+        days_left = (started + timedelta(days=TRIAL_DAYS) - today).days
+        runs_left = max(0, TRIAL_RUNS - int(data.get("runs_used") or 0))
+        reason = ""
+        if data.get("tampered") or meta.get("tampered"):
+            days_left, runs_left = 0, 0
+            reason = "检测到试用状态被修改或损坏，试用已停止"
+        elif today < started:
+            days_left, runs_left = 0, 0
+            reason = "检测到系统日期被调回，试用已停止"
+        elif today < last_seen - timedelta(days=1):
+            days_left, runs_left = 0, 0
+            reason = "检测到系统日期被调回，试用已停止"
+        elif days_left <= 0:
+            days_left = 0
+            reason = f"{TRIAL_DAYS} 天试用期已结束"
+        elif runs_left <= 0:
+            reason = f"{TRIAL_RUNS} 次试用运行已用完"
+
+        if today > last_seen and not data.get("tampered") and not meta.get("tampered"):
+            updated = dict(data)
+            updated["last_seen"] = today.isoformat()
+            _attempt_trial_write(lambda: _sync_trial_points(updated))
+            data = updated
+
+        return {
+            "days_left": max(0, days_left),
+            "runs_left": max(0, runs_left),
+            "days": TRIAL_DAYS,
+            "runs": TRIAL_RUNS,
+            "started_at": str(data.get("started_at") or ""),
+            "reason": reason,
+            "tampered": bool(data.get("tampered") or meta.get("tampered")),
+        }
+
+
+def _persist_trial(data: Dict[str, Any]) -> None:
+    cleaned = _validate_trial_data(data)
+    if cleaned is None:
+        raise ValueError("试用状态数据不合法")
+    _sync_trial_points(cleaned)
+
+
+# ---------------- 对外状态与权限 ----------------
 
 def status() -> Dict[str, Any]:
     """给接口和前端看的完整状态；这个函数本身永远不抛错。"""
     out: Dict[str, Any] = {
-        "state": "trial", "can_run": True, "plan": None, "licensee": None,
-        "expires_on": None, "days_left": None, "reason": "",
-        "device": device_code(), "checked_at": datetime.now().isoformat(timespec="seconds"),
+        "state": "trial", "can_run": True, "can_export": False, "can_edit": False,
+        "plan": None, "licensee": None, "expires_on": None, "days_left": None, "reason": "",
+        "device": device_code(), "checked_at": _now_iso(),
         "trial": None, "licensed_key_tail": None,
     }
     try:
-        key = _read_license()
-        licensed = _licensed_status(key) if key else None
-        out["trial"] = _trial_status()
-        if licensed:
-            out.update({k: v for k, v in licensed.items() if k != "reason"})
-            out["reason"] = licensed.get("reason", "")
-            out["can_run"] = licensed["state"] == "licensed"
-            out["licensed_key_tail"] = "…" + key[-4:] if key else None
+        with _STATE_LOCK:
+            key = _read_license()
+            licensed = _licensed_status(key) if key else None
+            out["trial"] = _trial_status()
+            if licensed:
+                out.update({k: v for k, v in licensed.items() if k != "reason"})
+                out["reason"] = licensed.get("reason", "")
+                out["can_run"] = licensed["state"] == "licensed"
+                out["can_export"] = out["can_run"]
+                out["can_edit"] = out["can_run"]
+                out["licensed_key_tail"] = "…" + key[-4:] if key else None
+                return out
+            out["state"] = "trial" if not out["trial"]["reason"] else "expired"
+            out["can_run"] = not out["trial"]["reason"]
+            out["can_export"] = False
+            out["can_edit"] = False
+            out["reason"] = out["trial"]["reason"]
+            out["days_left"] = out["trial"]["days_left"]
             return out
-        out["state"] = "trial" if not out["trial"]["reason"] else "expired"
-        out["can_run"] = not out["trial"]["reason"]
-        out["reason"] = out["trial"]["reason"]
-        out["days_left"] = out["trial"]["days_left"]
-        return out
-    except Exception as exc:  # noqa: BLE001  授权状态坏了也不能让软件打不开
+    except Exception as exc:  # noqa: BLE001  授权状态坏了也不能让软件白嫖：失败关闭并提示
         logger.error("读取授权状态失败：%s", exc)
-        out.update({"state": "trial", "can_run": True, "reason": ""})
+        out.update({"state": "expired", "can_run": False, "can_export": False, "can_edit": False,
+                    "reason": "授权状态读取失败，请重启软件或联系作者"})
         return out
+
+
+def _blocked_message(st: Dict[str, Any], action: str) -> str:
+    if st.get("state") == "trial":
+        return (f"{action}需要先激活正式授权：当前是试用版（还可试用 "
+                f"{st.get('trial', {}).get('days_left', 0)} 天 / {st.get('trial', {}).get('runs_left', 0)} 次），"
+                f"试用期内可以在软件里查看记录与报告，但不支持下载、导出或编辑；"
+                f"激活授权码后立即解锁。请在左侧「授权」页输入授权码或点击购买。")
+    return (f"{action}需要有效授权：{st.get('reason') or '授权无效'}。"
+            f"已有记录和报告仍可在软件内查看；请在左侧「授权」页输入授权码或点击购买解锁下载、导出与编辑。")
 
 
 def require_active(action: str = "这项操作") -> Dict[str, Any]:
-    """消耗数据额度 / 调用模型的入口统一走这里；到期后抛 402，历史数据不受影响。"""
+    """消耗数据额度 / 调用模型的入口统一走这里；到期后抛 402，历史数据仍可查看。"""
     st = status()
     if st["can_run"]:
         return st
-    raise HTTPException(
-        status_code=402,
-        detail=(f"{action}需要有效授权：{st['reason']}。"
-                f"请在左侧「授权」里输入授权码，或找发码人续期。"
-                f"已经跑出来的记录和报告不受影响，仍可查看、导出。"),
-    )
+    raise HTTPException(status_code=402, detail=_blocked_message(st, action))
+
+
+def require_licensed(action: str = "这项操作") -> Dict[str, Any]:
+    """下载报告/数据、导出、编辑/删除记录等正式授权能力；试用期内抛 402 引导购买。"""
+    st = status()
+    if st["state"] == "licensed":
+        return st
+    raise HTTPException(status_code=402, detail=_blocked_message(st, action))
+
+
+def consume_run(action: str = "发起选品运行") -> bool:
+    """在锁内检查并可试用地扣一次运行次数；返回是否扣了试用次数。
+
+    放到真正发起运行之前调用，避免两个并发请求同时通过「还剩 1 次」检查。
+    """
+    with _STATE_LOCK:
+        st = status()
+        if not st["can_run"]:
+            raise HTTPException(status_code=402, detail=_blocked_message(st, action))
+        if st["state"] != "trial":
+            return False
+        data, meta = _load_trial_state(create=True)
+        if data is None or data.get("tampered") or meta.get("tampered"):
+            raise HTTPException(status_code=402, detail=f"{action}需要有效授权：检测到试用状态异常，试用已停止。请在「授权」页激活正式授权码。")
+        trial = st.get("trial") or {}
+        if not trial.get("days_left") or not trial.get("runs_left"):
+            raise HTTPException(status_code=402, detail=_blocked_message(st, action))
+        data = dict(data)
+        data["runs_used"] = int(data.get("runs_used") or 0) + 1
+        data["last_run_at"] = _now_iso()
+        data["last_seen"] = _today().isoformat()
+        _persist_trial(data)
+        return True
+
+
+def refund_run() -> None:
+    """启动任务在真正落库前就失败时，把刚扣的那一次退回去。"""
+    with _STATE_LOCK:
+        data, meta = _load_trial_state(create=True)
+        if data is None or data.get("tampered") or meta.get("tampered"):
+            return
+        used = int(data.get("runs_used") or 0)
+        if used <= 0:
+            return
+        data = dict(data)
+        data["runs_used"] = used - 1
+        _persist_trial(data)
 
 
 def note_run() -> None:
-    """成功发起一次选品运行后调用：试用期扣一次次数；已授权的账号不计数。"""
-    if status()["state"] != "trial":
-        return
-    data = _read_trial(create=True)
-    data["runs_used"] = int(data.get("runs_used") or 0) + 1
-    data["last_run_at"] = datetime.now().isoformat(timespec="seconds")
+    """成功发起一次选品运行后扣一次试用次数；已授权不计数（兼容旧调用）。"""
+    with _STATE_LOCK:
+        if status()["state"] != "trial":
+            return
+        data, meta = _load_trial_state(create=True)
+        if data is None or data.get("tampered") or meta.get("tampered"):
+            return
+        data = dict(data)
+        data["runs_used"] = int(data.get("runs_used") or 0) + 1
+        data["last_run_at"] = _now_iso()
+        data["last_seen"] = _today().isoformat()
+        _attempt_trial_write(lambda: _persist_trial(data))
+
+
+# ---------------- 卡密在线核销 ----------------
+
+def is_card_key(text: str) -> bool:
+    return re.sub(r"\s+", "", text or "").upper().startswith(CARD_PREFIX)
+
+
+def redeem_card_key(card_key: str) -> str:
+    """把链动小铺卡密 + 本机设备码发给官网核销，换回设备绑定的 XZ1 授权码。"""
+    card = re.sub(r"\s+", "", card_key or "").upper()
+    payload = json.dumps({
+        "card_key": card,
+        "machine_id": device_code(),
+        "os_platform": platform.system() or "Unknown",
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        CARD_REDEEM_URL, data=payload, method="POST",
+        headers={"Content-Type": "application/json; charset=utf-8",
+                 "User-Agent": "AIXuanPinZhiKu/selection-lab"},
+    )
     try:
-        write_json(_trial_file(), data, private=True)
-    except OSError as exc:
-        logger.warning("试用次数没记上：%s", exc)
+        with urllib.request.urlopen(req, timeout=CARD_REDEEM_TIMEOUT) as res:
+            body = json.loads(res.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            raw = exc.read().decode("utf-8", errors="replace")
+            parsed = json.loads(raw)
+            detail = str(parsed.get("detail") or raw)
+        except Exception:  # noqa: BLE001
+            detail = ""
+        if exc.code == 503:
+            # 官网核销未启用/维护中：给出人工发码兜底，不把卡密丢掉。
+            raise HTTPException(
+                status_code=503,
+                detail=(detail or "授权服务器暂时不可用") +
+                       f" 也可以把卡密和本机设备码 {device_code()} 发给作者微信/QQ 229003618 人工发码。",
+            ) from exc
+        if 400 <= exc.code < 500:
+            raise HTTPException(status_code=exc.code, detail=detail or "卡密核销失败，请核对输入") from exc
+        raise HTTPException(status_code=502,
+                            detail=f"授权服务器返回异常（HTTP {exc.code}），请稍后重试或联系作者。") from exc
+    except Exception as exc:  # noqa: BLE001  网络/超时/JSON 错误
+        raise HTTPException(
+            status_code=503,
+            detail=(f"连接授权服务器失败（{type(exc).__name__}）。请检查网络后重试；"
+                    f"也可以把卡密和本机设备码 {device_code()} 发给作者微信/QQ 229003618 人工发码。"),
+        ) from exc
+    key = str(body.get("license_key") or "").strip() if isinstance(body, dict) else ""
+    if not key:
+        raise HTTPException(status_code=502,
+                            detail="授权服务器没有返回有效授权码，请把卡密和本机设备码发给作者处理。")
+    return key
+
+
+def _save_license_key(key: str, payload: Dict[str, Any], exp: date) -> Dict[str, Any]:
+    from app.core.jsonio import write_json
+    write_json(_license_file(), {
+        "key": key,
+        "activated_at": _now_iso(),
+        "licensee": str(payload.get("n") or ""),
+        "expires_on": exp.isoformat(),
+    }, private=True)
+    return status()
 
 
 def activate(text: str) -> Dict[str, Any]:
-    """校验并保存授权码。失败时抛 400（把原因原样给用户），成功返回新状态。"""
-    payload, error = decode_key(text)
+    """校验并保存授权码 / 在线核销卡密。失败时抛 400/4xx/5xx（把原因原样给用户）。"""
+    raw = re.sub(r"\s+", "", text or "")
+    if is_card_key(raw):
+        card = raw.upper()
+        if len(card) < 12:
+            raise HTTPException(status_code=400, detail="卡密不完整，请整段复制链动小铺订单里的激活卡密")
+        key = redeem_card_key(card)
+    else:
+        key = raw
+
+    payload, error = decode_key(key)
     if payload is None:
         raise HTTPException(status_code=400, detail=error)
     bound = normalize_device(str(payload.get("d") or ""))
@@ -333,24 +773,21 @@ def activate(text: str) -> Dict[str, Any]:
     if (exp - _today()).days < 0:
         raise HTTPException(status_code=400,
                             detail=f"这个授权码已于 {exp.isoformat()} 到期，请找发码人续期")
-    key = re.sub(r"\s+", "", text or "")
-    write_json(_license_file(), {
-        "key": key,
-        "activated_at": datetime.now().isoformat(timespec="seconds"),
-        "licensee": str(payload.get("n") or ""),
-        "expires_on": exp.isoformat(),
-    }, private=True)
-    logger.info("授权已激活：%s（到期 %s）", payload.get("n") or "未署名", exp.isoformat())
-    return status()
+    key = re.sub(r"\s+", "", key or "")
+    with _STATE_LOCK:
+        logger.info("授权已激活：%s（到期 %s）", payload.get("n") or "未署名", exp.isoformat())
+        return _save_license_key(key, payload, exp)
 
 
 def deactivate() -> Dict[str, Any]:
     """清掉本机授权码（换码 / 退机时用）。"""
-    path = _license_file()
-    try:
-        path.unlink(missing_ok=True)
-    except OSError as exc:
-        raise HTTPException(status_code=500, detail=f"删除授权文件失败：{exc}") from exc
+    with _STATE_LOCK:
+        path = _license_file()
+        for target in (path, path.with_name(path.name + ".bak")):
+            try:
+                target.unlink(missing_ok=True)
+            except OSError as exc:
+                raise HTTPException(status_code=500, detail=f"删除授权文件失败：{exc}") from exc
     return status()
 
 

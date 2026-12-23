@@ -65,6 +65,7 @@ async def get_pack(pack_id: str):
 
 @router.post("/import/zip", summary="导入方法论包（zip）")
 async def import_zip(file: UploadFile = File(...), overwrite: bool = Form(False)):
+    license_service.require_active("导入方法论")
     data = await file.read()
     try:
         return _public(method_pack_service.import_zip(data, overwrite=overwrite))
@@ -74,6 +75,7 @@ async def import_zip(file: UploadFile = File(...), overwrite: bool = Form(False)
 
 @router.post("/import/folder", summary="从本机文件夹导入方法论包")
 async def import_folder(req: FolderImportRequest):
+    license_service.require_active("导入方法论")
     try:
         return _public(method_pack_service.import_folder(req.path, overwrite=req.overwrite))
     except PackError as exc:
@@ -82,6 +84,7 @@ async def import_folder(req: FolderImportRequest):
 
 @router.delete("/{pack_id}", summary="删除用户导入的方法论包（内置包不可删）")
 async def delete_pack(pack_id: str):
+    license_service.require_licensed("编辑或删除方法论")
     if not method_pack_service.delete(pack_id):
         raise HTTPException(status_code=404, detail="只能删除自己导入的方法论包")
     return {"deleted": pack_id}
@@ -98,6 +101,7 @@ async def generate(req: GenerateRequest):
 
 @router.post("/install-draft", summary="把核对过的草稿装成可切换的方法包")
 async def install_draft(req: InstallDraftRequest):
+    license_service.require_active("安装方法论")
     try:
         return _public(mps.install_draft(req.draft, req.source_text, req.overwrite))
     except PackError as exc:

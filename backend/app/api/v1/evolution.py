@@ -40,8 +40,7 @@ async def list_feeds(limit: int = Query(100, ge=1, le=500)):
 
 @router.post("/feeds", summary="投喂一段方法论/打法原文（可立即蒸馏）")
 async def add_feed(req: FeedRequest):
-    if req.auto_distill:
-        license_service.require_active("使用自进化中心蒸馏方法论/推新打法")
+    license_service.require_active("使用自进化中心投喂/蒸馏方法论与推新打法")
     try:
         feed = evolution_service.add_feed(req.kind, req.title, req.source, req.text)
     except ValueError as exc:
@@ -87,6 +86,7 @@ async def distill_feed(feed_id: str, req: DistillRequest = DistillRequest()):
 
 @router.delete("/feeds/{feed_id}", summary="删除投喂记录（同时删除其生成的知识卡与推新打法；已安装方法论包保留）")
 async def delete_feed(feed_id: str):
+    license_service.require_licensed("编辑或删除自进化记录")
     if not evolution_service.delete_feed(feed_id):
         raise HTTPException(status_code=404, detail="未找到投喂记录")
     return {"deleted": feed_id}

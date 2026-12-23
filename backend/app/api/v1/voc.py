@@ -4,6 +4,7 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from app.core import license as license_service
 from app.service import voc_service
 
 router = APIRouter(prefix="/voc", tags=["社媒VOC"])
@@ -32,6 +33,7 @@ async def categories():
 
 @router.post("/scans", summary="发起品类扫描（后台执行，立即返回）")
 async def start_scan(req: ScanRequest):
+    license_service.require_active("使用社媒 VOC 品类扫描")
     try:
         return voc_service.start_scan(req.category_id, req.months, req.subreddits, req.annotate_top)
     except ValueError as exc:
@@ -62,4 +64,5 @@ async def scan_report(scan_id: str):
 
 @router.post("/probe", summary="单个关键词的社媒前导信号（不走选品流程，调试与快速看一眼）")
 async def probe(req: ProbeRequest):
+    license_service.require_active("使用社媒 VOC 关键词探针")
     return await voc_service.probe(req.keyword, req.subreddits, do_annotate=req.annotate)

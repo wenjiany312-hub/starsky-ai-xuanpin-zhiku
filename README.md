@@ -4,11 +4,11 @@
 
 你只需要给一个产品想法（中文即可）、关键词、产品图或竞品表，它会把「找灵感 → 判断能不能做 → 算清利润 → 查合规/找工厂 → 推新路线」串成一条流水线，最后给你一个**可解释、可追溯、可打印**的选品结论，而不是一堆需要自己猜的数据。
 
-[![Version](https://img.shields.io/badge/version-v4.1.0-2563eb?style=flat-square)](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases)
+[![Version](https://img.shields.io/badge/version-v4.3.0-2563eb?style=flat-square)](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-0f172a?style=flat-square)](#下载)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square)](#你需要准备什么)
 
-**[⬇ macOS 下载](#下载) ｜ [⬇ Windows 下载](#下载) ｜ [配置清单](#你需要准备什么) ｜ [安装与使用](docs/安装与使用.md) ｜ [配置指引](docs/配置指引.md)**
+**[⬇ macOS 下载](#下载) ｜ [⬇ Windows 下载](#下载) ｜ [官网产品页](https://starskyai.cc/#selection) ｜ [配置清单](#你需要准备什么) ｜ [安装与使用](docs/安装与使用.md) ｜ [配置指引](docs/配置指引.md)**
 
 ---
 
@@ -72,14 +72,14 @@
 | **灵感雷达** | 多国站点平台勾选、免费公开采集轨 + 已接 MCP 增强轨；每日快照、热搜飙升词、跨平台爆品线索，一键送入加工台。 |
 | **选品日历** | 6 国本地化档期、动态备货窗口与最晚下单日、档期礼品头脑风暴候选卡。 |
 | **选品加工台** | 输入产品想法 / 关键词 / 产品图 / 自有竞品表；选方法论、设成本、开跑 13 步流水线。 |
-| **选品记录** | 每次运行逐步进度、结论卡、完整报告（Markdown/HTML）、证据、事实、终审补充、多方法论对比、导出。 |
+| **选品记录** | 每次运行逐步进度、结论卡、完整报告（Markdown/HTML）、证据、事实、终审补充、多方法论对比；激活正式授权后可下载报告、导出与新运行。 |
 | **落地工具箱** | 6 国精细算价器（保本 CPC/ACoS + 压力测试）、合规/报关双清单、1688 工厂七维评分、Shopee 跨市场参考（手动可选）。 |
 | **进化中心** | 方法论/礼品打法/推新 CPC 打法投喂与自动蒸馏；采集插件可视化插拔台。 |
 | **方法论库** | 内置方法论包 + 导入 zip/文件夹/粘贴原文编译；同一份数据换方法论重算，不重复花额度。 |
 | **知识库** | 选品知识卡与实操手册检索，自进化生成的卡片也会进入这里。 |
-| **数据源** | 接入/检查 SIF、西柚、Sorftime、1688、卖家精灵等 MCP 数据源；能力路由与额度状态。 |
+| **数据源** | 手动接入 SIF、西柚、Sorftime、1688、卖家精灵等 MCP；首次启动发现本机其他 Agent 的 MCP 时由你选择是否导入，不会静默读取；内置 1688 本地抓取一键安装器。 |
 | **模型设置** | 配置 MagPie / DeepSeek / 智谱 / OpenAI / Anthropic / OpenRouter / Ollama 等模型并分配角色。 |
-| **使用说明 / 授权** | 三步上手体检与故障排查；7 天 / 3 次试用，设备码离线授权激活。 |
+| **使用说明 / 授权** | 三步上手体检与故障排查；14 天 / 100 次试用（试用期可配置、运行、在线查看，下载/导出/编辑需正式授权）；链动小铺卡密核销或设备码离线授权激活，页内直达官网购买。 |
 
 ---
 
@@ -94,7 +94,7 @@
 | **模型** | 必需（至少一个可用） | 默认支持本机 **MagPie 网关**；也可在「模型设置」直连 **DeepSeek / 智谱 GLM / OpenAI / Anthropic / OpenRouter / Ollama**。模型只影响解读与翻译，不影响规则结论。 |
 | **市场数据源** | 至少一个 | **SIF 或 西柚（xydc）二选一**（搜索量、竞争格局、趋势等）；要完整报告建议再接入 **Sorftime**（用户声音、专利初筛、1688 云端搜索等） |
 | **供应链数据源** | 可选 | **1688 本地抓取（1688_scraper）**（搜厂、详情、图片/视频）；**卖家精灵**（关键词指标、ASIN 反查词） |
-| **授权** | 试用后可选 | 首次安装自带 **7 天 / 3 次**试用；继续使用在「授权」页复制设备码换取授权码，离线校验，不联网 |
+| **授权** | 试用后可选 | 首次安装自带 **14 天 / 100 次**试用：可配置模型/MCP、运行并在线查看报告，**下载报告/数据、导出与编辑需正式授权**；¥399 / 年 / 台，可在 [官网产品页](https://starskyai.cc/#selection) 通过链动小铺购买 `SSXP-399-` 卡密在线核销，或在「授权」页复制设备码联系作者换取 `XZ1.` 离线授权码 |
 | **数据存放** | 自动 | 运行记录和报告在 `data_storage/`；密钥在 `config/local/`（仅本机用户可读）；全部数据只存本机，不上传 |
 
 > 详细接入步骤与每家数据源 Key 从哪拿：见 [docs/配置指引.md](docs/配置指引.md)。
@@ -105,10 +105,10 @@
 
 | 系统 | 安装包下载 | 校验文件 | 安装方式 |
 |---|---|---|---|
-| **macOS** | **[⬇ 下载 macOS 版（v4.1.0）](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.1.0/starsky-ai-xuanpin-zhiku-v4.1.0-mac.zip)** | [sha256](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.1.0/starsky-ai-xuanpin-zhiku-v4.1.0-mac.zip.sha256) | 解压后终端执行 `python3 desktop_launcher.py`；想要桌面图标可再执行 `python3 desktop_launcher.py --make-app --install` |
-| **Windows** | **[⬇ 下载 Windows 版（v4.1.0）](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.1.0/starsky-ai-xuanpin-zhiku-v4.1.0-windows.zip)** | [sha256](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.1.0/starsky-ai-xuanpin-zhiku-v4.1.0-windows.zip.sha256) | 解压到简单路径（如 `D:\AI选品智库`），双击 `启动AI选品智库.bat`；可双击 `创建桌面启动快捷方式.bat` |
+| **macOS** | **[⬇ 下载 macOS 版（v4.3.0）](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.0/starsky-ai-xuanpin-zhiku-v4.3.0-mac.zip)** | [sha256](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.0/starsky-ai-xuanpin-zhiku-v4.3.0-mac.zip.sha256) | 解压后终端执行 `python3 desktop_launcher.py`；想要桌面图标可再执行 `python3 desktop_launcher.py --make-app --install` |
+| **Windows** | **[⬇ 下载 Windows 版（v4.3.0）](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.0/starsky-ai-xuanpin-zhiku-v4.3.0-windows.zip)** | [sha256](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.0/starsky-ai-xuanpin-zhiku-v4.3.0-windows.zip.sha256) | 解压到简单路径（如 `D:\AI选品智库`），双击 `启动AI选品智库.bat`；可双击 `创建桌面启动快捷方式.bat` |
 
-> 如果上方按钮提示不存在，说明新版本正在发布中，可到 [Releases 页面](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases) 查看当前可下载版本。
+> 如果上方按钮提示不存在，说明新版本正在发布中，可到 [Releases 页面](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases) 查看当前可下载版本；官网产品页：[https://starskyai.cc/#selection](https://starskyai.cc/#selection)。
 
 **安装三步（macOS / Windows 通用）**
 1. 安装 **Python 3.10+**（Windows 务必勾选 **Add python.exe to PATH**）；
@@ -119,7 +119,14 @@
 
 ---
 
-## 当前版本 v4.1.0 亮点
+## 当前版本 v4.3.0 亮点
+
+- **产品化试用与权限**：新装免费试用 14 天 / 100 次运行（先到为准）；试用期内可配置模型与 MCP 数据源、运行并在线查看报告、规则、证据与事实，**下载报告/数据、导出星空 S1、编辑/删除记录需激活正式授权**；到期只读。
+- **购买与激活闭环**：¥399 / 年 / 台，官网 [starskyai.cc](https://starskyai.cc/#selection) 产品页提供 Mac / Windows 下载与链动小铺购买入口；软件「授权」页支持 `SSXP-399-` 激活卡密在线核销并绑定本机（换回 XZ1 离线授权码），也支持复制设备码换取 XZ1 人工发码；支持 30 天星球会员体验码。
+- **防重置 / 防绕过加固**：移除试用环境变量后门；试用状态设备绑定 HMAC 签名 + 用户目录 / 应用数据 / 系统偏好（Windows 注册表、macOS defaults）三处副本，取最早开始与最高次数，删除自动修复、改坏即锁定、时钟回拨拦截；运行次数在锁内原子扣减。
+- **前序版本能力**：MCP 知情同意与内置 1688 本地数据源一键安装器、启动器 8006 端口归属校验、模型配置补强（MagPie / Cockpit Tools / OpenAI 兼容 / Ollama）、v4 灵感雷达 / 选品日历 / 精细成本 / 合规双清单 / 工厂七维 / 自进化中心 / 采集插件插拔台。
+
+### 前序版本能力（v4.0–v4.2）
 
 - **第 1 期 · 灵感雷达 & 选品日历**：6 国站点 × 20+ 平台目录；每国 14 个档期节点；档期倒排 + 礼品头脑风暴；全入口一键送入加工台。
 - **第 2 期 · 精细研判与落地闭环**：
@@ -169,4 +176,4 @@
 
 ## 授权与许可
 
-本项目采用授权制使用，详见 [LICENSE](LICENSE)。软件自带 7 天 / 3 次试用；正式使用请在软件内「授权」页复制设备码联系发行方获取授权码。
+本项目采用授权制使用，详见 [LICENSE](LICENSE)。软件自带 14 天 / 100 次试用（先到为准），试用期内可配置模型与数据源、运行并在线查看报告，下载报告/数据、导出与编辑需激活正式授权。正式授权 ¥399 / 年 / 台：可在 [官网产品页](https://starskyai.cc/#selection) 通过链动小铺购买激活卡密，或在软件内「授权」页复制设备码联系发行方获取离线授权码。

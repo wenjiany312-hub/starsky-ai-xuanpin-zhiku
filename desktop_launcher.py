@@ -15,6 +15,7 @@
 只用标准库，不依赖后端依赖；优先用 backend/.venv 里的解释器起服务。
 """
 import argparse
+import json
 import os
 import plistlib
 import signal
@@ -167,22 +168,62 @@ def _listening_pids(port: int = PORT) -> list[int]:
     return [int(x) for x in out.split() if x.isdigit()]
 
 
+def _instance_matches() -> bool:
+    """确认 8006 上跑的是不是本安装目录的后端；Orca 转发到别的机器/别的目录会返回 false。"""
+    try:
+        with urllib.request.urlopen(BASE_URL + "/api/v1/system/instance", timeout=2.0) as resp:
+            data = json.loads(resp.read(4096).decode("utf-8"))
+        want = os.path.normcase(os.path.normpath(str(BACKEND_DIR.resolve())))
+        got = os.path.normcase(os.path.normpath(str(data.get("backend_dir") or "")))
+        return data.get("app") == "aixp" and bool(got) and got == want
+    except Exception:
+        return False
+
+
+def _process_desc(pid: int) -> str:
+    """给占用端口的进程一个能看懂的名字（Orca.exe / ssh.exe / python.exe…）。"""
+    if os.name == "nt":
+        ps = ("$p = Get-Process -Id " + str(pid) + " -ErrorAction SilentlyContinue; "
+              "if ($p) { Write-Output ($p.ProcessName + ' (' + $p.Path + ')') }")
+        try:
+            out = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
+                                 capture_output=True, text=True, timeout=8).stdout.strip()
+            if out:
+                return f"pid {pid} {out}"
+        except Exception:
+            pass
+    else:
+        out = _run(["ps", "-p", str(pid), "-o", "comm="]).strip()
+        if out:
+            return f"pid {pid} {out}"
+    return f"pid {pid}"
+
+
 def _is_our_backend(pid: int) -> bool:
-    """命令行是 uvicorn main:app，且工作目录就是本仓库的 backend。"""
+    """命令行是 uvicorn main:app，且工作目录就是本仓库的 backend；Windows 用实例身份核对。"""
     if pid <= 0 or not pid_alive(pid):
         return False
     if os.name == "nt":
-        return True  # Windows 上 pid 来自端口占用，已由启动器独占端口
+        return _instance_matches()
     cmdline = _run(["ps", "-p", str(pid), "-o", "command="])
     if "uvicorn" not in cmdline or "main:app" not in cmdline:
         return False
     cwd = _run(["lsof", "-a", "-p", str(pid), "-d", "cwd", "-Fn"])
     cwd = next((line[1:] for line in cwd.splitlines() if line.startswith("n")), "")
-    return bool(cwd) and Path(cwd).resolve() == BACKEND_DIR.resolve()
+    return bool(cwd) and Path(cwd).resolve() == BACKEND_DIR.resolve() and _instance_matches()
+
+
+def _is_our_running_backend() -> bool:
+    if not is_port_in_use() or not is_healthy():
+        return False
+    pids = _listening_pids()
+    return bool(pids) and any(_is_our_backend(pid) for pid in pids) and _instance_matches()
 
 
 def _adopt_pid() -> int | None:
     """pid 文件丢了（手起 / 旧版启动器）时，从端口反查并确认是自己的后端。"""
+    if not _is_our_running_backend():
+        return None
     for pid in _listening_pids():
         if _is_our_backend(pid):
             PID_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -206,17 +247,19 @@ def pid_alive(pid: int) -> bool:
 
 
 def start() -> bool:
-    """拉起后端（已在跑就复用），成功返回 True。"""
+    """拉起后端（只复用本安装目录已在跑的后端），成功返回 True。"""
     if MANAGER:
         return subprocess.run([str(MANAGER), "background", str(ROOT_DIR)]).returncode == 0
-    if is_healthy():
-        if read_pid() is None:
-            _adopt_pid()  # 记下 pid，--stop 才找得到
-        _say(f"[1/2] 服务已在 {BASE_URL} 运行，直接复用。")
-        return True
     if is_port_in_use():
-        _say(f"[ERR] 端口 {PORT} 被别的进程占用了，但不是本工具的后端。")
-        _say(f"      先确认占用者：lsof -nP -iTCP:{PORT} -sTCP:LISTEN")
+        if _is_our_running_backend():
+            if read_pid() is None:
+                _adopt_pid()  # 记下 pid，--stop 才找得到
+            _say(f"[1/2] 本机 AI 选品智库后端已在 {BASE_URL} 运行，直接复用。")
+            return True
+        desc = "、".join(_process_desc(pid) for pid in _listening_pids()) or "未知进程"
+        _say(f"[ERR] 端口 {PORT} 被其他程序占用：{desc}")
+        _say(f"      它不是本目录的 AI 选品智库后端（{ROOT_DIR}），已拒绝复用。")
+        _say("      常见原因：Orca 远程预览、SSH 隧道、代理等占用了 8006；先关闭它再重新启动本软件。")
         return False
     if not ensure_env():
         return False
@@ -261,8 +304,9 @@ def stop() -> bool:
         pid = _adopt_pid()
     if pid is None:
         if is_port_in_use():
-            _say(f"[ERR] {PORT} 端口上的服务不是本启动器拉起的，没敢动它。")
-            _say(f"      需要手停的话：lsof -nP -iTCP:{PORT} -sTCP:LISTEN")
+            desc = "、".join(_process_desc(pid) for pid in _listening_pids()) or "未知进程"
+            _say(f"[ERR] {PORT} 端口上的服务不是本启动器拉起的，没敢动它：{desc}")
+            _say("      请关闭该程序后重试。")
         else:
             _say("[OK] 服务本来就没在跑。")
         return False

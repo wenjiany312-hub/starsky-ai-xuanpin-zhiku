@@ -25,8 +25,12 @@ DEFAULTS: Dict[str, Any] = {
     "connectors": {
         # connector_id -> {"enabled": bool}
         "overrides": {},
-        # 用户手动添加的连接器：[{id, name, transport, url, headers, command, args, env}]
+        # 用户手动添加或明确同意导入的连接器：[{id, name, transport, url, headers, command, args, env}]
         "custom": [],
+    },
+    "onboarding": {
+        # 首次启动是否询问过“导入本机其他 Agent 的 MCP”："" | "imported" | "skipped"
+        "mcp_consent": "",
     },
 }
 

@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.core import factory_score as factory_mod
+from app.core import license as license_service
 from app.core import shopee_compare
 from app.core.connectors import connector_registry
 from app.service.ali1688_archiver_service import ali1688_archiver_service
@@ -30,6 +31,7 @@ class ShopeeCompareRequest(BaseModel):
 
 @router.post("/archive", summary="整品归档：抓取 1688 商品页，下载主图/详情长图/视频，生成中文报告 MD")
 async def archive_product(req: ArchiveRequest):
+    license_service.require_active("使用 1688 整品归档")
     result = await ali1688_archiver_service.archive_product(req.url)
     return result
 
@@ -59,6 +61,7 @@ async def get_archive_report(folder: str):
 
 @router.post("/factory-score", summary="1688 货源搜索 + 工厂配合度七维评分（页面信号初评，待厂家确认）")
 async def factory_score(req: FactoryScoreRequest):
+    license_service.require_active("使用 1688 工厂配合度评分")
     res = await connector_registry.call("supply.1688_search", {"keyword": req.keyword}, timeout=150)
     if not res.ok:
         return {"ok": False, "keyword": req.keyword, "error": res.error or "1688 货源搜索失败",
@@ -101,6 +104,7 @@ async def factory_score(req: FactoryScoreRequest):
 
 @router.post("/shopee-compare", summary="Shopee 同款跨市场比价（Sorftime shopee_product_search_from_name）")
 async def shopee_compare_api(req: ShopeeCompareRequest):
+    license_service.require_active("使用 Shopee 跨市场比价")
     res = await connector_registry.call(
         "supply.shopee_search", {"keyword": req.keyword, "site": req.shopee_site.upper()}, timeout=60)
     if not res.ok:

@@ -5,12 +5,11 @@ MCP 客户端与注册表发现层。
 - Streamable HTTP（SIF / Sorftime / 西柚 / 卖家精灵等云端数据源）
 - stdio（本地已封装的 1688_scraper 等子进程服务）
 
-注册表按优先级合并三个来源，同名时后者覆盖前者：
-1. ~/.claude.json 的 mcpServers（Claude Code 里配置的服务器，含 stdio）
-2. ~/.zcode/cli/config.json 的 mcp.servers（ZCode/星空客户端）
-3. 本项目 config/local/settings.json 的 connectors.custom（界面里手动添加）
+注册表只加载本项目 config/local/settings.json 的 connectors.custom（用户手动添加，
+或在「数据源 → 从其他 Agent 同步」中明确选择导入的副本）。不再自动读取 Claude / ZCode
+等外部配置：外部 Agent 的凭据必须先经用户知情同意，再复制成本地自定义连接器。
 
-凭据不落源码：只读取上述客户端配置，或在界面里写入本地私有配置。
+凭据不落源码：只保存在本机 config/local/settings.json。
 """
 import asyncio
 import atexit
@@ -85,9 +84,12 @@ def _load_json(path: Path) -> Dict[str, Any]:
 
 
 def discover_mcp_servers() -> Dict[str, Dict[str, Any]]:
-    """合并三个来源的 MCP 服务器配置，返回 {server_id: spec}。"""
-    registry: Dict[str, Dict[str, Any]] = {}
+    """只加载用户明确导入/在智库内添加的 MCP（connectors.custom）。
 
+    不再静默读取 ~/.claude.json / ~/.zcode/cli/config.json；发现外部 MCP 走
+    mcp_import.scan()，经用户确认后由 /mcp/discovery/sync 或 /mcp/onboarding 导入。
+    """
+    registry: Dict[str, Dict[str, Any]] = {}
     seen: Dict[str, str] = {}  # 端点指纹 -> 已用 server_id，避免同一服务重复注册
 
     def _fingerprint(norm: Dict[str, Any]) -> str:
@@ -101,18 +103,6 @@ def discover_mcp_servers() -> Dict[str, Dict[str, Any]]:
             return
         seen[fp] = sid
         registry[sid] = norm
-
-    claude = _load_json(CLAUDE_CONFIG_PATH)
-    for sid, spec in (claude.get("mcpServers") or {}).items():
-        norm = _parse_server_spec(spec, "claude")
-        if norm:
-            _add(sid, norm)
-
-    zcode = _load_json(ZCODE_CONFIG_PATH)
-    for sid, spec in ((zcode.get("mcp") or {}).get("servers") or {}).items():
-        norm = _parse_server_spec(spec, "zcode")
-        if norm:
-            _add(sid, norm)
 
     try:
         from app.core.settings_store import settings_store
@@ -132,9 +122,9 @@ def discover_mcp_servers() -> Dict[str, Dict[str, Any]]:
         logger.warning("读取本地自定义连接器失败: %s", exc)
 
     if registry:
-        logger.info("MCP 注册表: %s", ", ".join(f"{k}({v['transport']})" for k, v in registry.items()))
+        logger.info("MCP 注册表（仅本机已授权自定义）: %s", ", ".join(f"{k}({v['transport']})" for k, v in registry.items()))
     else:
-        logger.warning("未发现任何 MCP 服务器配置（检查 ~/.claude.json / ~/.zcode/cli/config.json）")
+        logger.info("尚无已导入/自定义 MCP；外部 MCP 需经用户在数据源页确认导入")
     return registry
 
 

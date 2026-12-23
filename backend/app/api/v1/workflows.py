@@ -1,3 +1,4 @@
+import json
 import re
 import shutil
 from pathlib import Path
@@ -5,7 +6,7 @@ from typing import Any, Dict, List
 from pydantic import BaseModel, Field
 
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 
 from app.core import license as license_service
 from app.core import report_html
@@ -29,6 +30,8 @@ router = APIRouter(prefix="/workflows", tags=["选品工作流"])
 
 _RUN_FILES = {"report.html", "report.md", "evidence.md", "evidence.jsonl",
               "facts.json", "verdict.json", "run.json"}
+# 软件内查看用（只读文本/JSON，不附加附件下载）；与下载端点分开，试用期也能看报告与证据。
+_VIEW_FILES = {"report.md", "evidence.md", "evidence.jsonl", "facts.json", "verdict.json", "run.json"}
 
 
 def _task_or_404(task_id: str):
@@ -49,9 +52,13 @@ async def chat_selection(req: ChatSelectionRequest):
 @router.post("/execute", response_model=SelectionTaskResponse, summary="发起选品运行（默认后台执行，立即返回）")
 async def execute_selection_workflow(req: CreateSelectionTaskRequest,
                                      wait: bool = Query(False, description="true=等运行结束再返回")):
-    license_service.require_active("发起选品运行")
-    task = await selection_workflow_service.execute_task(req, wait=wait)
-    license_service.note_run()
+    charged = license_service.consume_run("发起选品运行")
+    try:
+        task = await selection_workflow_service.execute_task(req, wait=wait)
+    except Exception:
+        if charged:
+            license_service.refund_run()
+        raise
     return SelectionTaskResponse(**task.model_dump())
 
 
@@ -92,14 +99,18 @@ async def finalize_decision(task_id: str, req: FinalizeDecisionRequest):
 
 @router.post("/tasks/{task_id}/rerun", response_model=SelectionTaskResponse, summary="用相同参数重新运行")
 async def rerun_task(task_id: str):
-    license_service.require_active("重新运行选品")
     old = _task_or_404(task_id)
+    charged = license_service.consume_run("重新运行选品")
     req = CreateSelectionTaskRequest(
         workflow_type=old.workflow_type, title=old.title, category_pack_id=old.category_pack_id,
         target_market=old.target_market, parameters=old.parameters, llm_provider=old.llm_provider,
         llm_model=old.llm_model, method_pack_id=old.method_pack_id)
-    task = await selection_workflow_service.execute_task(req)
-    license_service.note_run()
+    try:
+        task = await selection_workflow_service.execute_task(req)
+    except Exception:
+        if charged:
+            license_service.refund_run()
+        raise
     return SelectionTaskResponse(**task.model_dump())
 
 
@@ -137,6 +148,7 @@ def _ensure_report_html(task_id: str, report_md: Path) -> Path:
 
 @router.delete("/tasks/{task_id}", summary="删除运行记录（含运行目录里的报告与证据）")
 async def delete_task(task_id: str):
+    license_service.require_licensed("编辑或删除选品记录")
     if selection_engine.is_running(task_id):
         raise HTTPException(status_code=409, detail="任务正在运行，结束后再删除")
     if not task_repository.delete_task(task_id):
@@ -175,8 +187,9 @@ async def get_launch_strategy(task_id: str):
     return launch_strategy.build_strategy(facts, task.verdict or {}, facts.get("cost_model"))
 
 
-@router.get("/tasks/{task_id}/files/{name}", summary="下载运行目录中的产物（报告/证据/事实/结论）")
+@router.get("/tasks/{task_id}/files/{name}", summary="下载运行目录中的产物（报告/证据/事实/结论，需正式授权）")
 async def get_run_file(task_id: str, name: str):
+    license_service.require_licensed("下载报告与数据文件")
     task = _task_or_404(task_id)
     if name not in _RUN_FILES:
         raise HTTPException(status_code=400, detail="不支持的文件")
@@ -201,6 +214,26 @@ async def get_run_file(task_id: str, name: str):
                         headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
 
 
+@router.get("/tasks/{task_id}/view/{name}", summary="在软件内查看运行产物（只读文本/JSON，试用期也可用）")
+async def view_run_file(task_id: str, name: str):
+    _task_or_404(task_id)
+    if name not in _VIEW_FILES:
+        raise HTTPException(status_code=400, detail="不支持查看的文件")
+    base = (settings.RUNS_DIR / task_id).resolve()
+    path = (base / name).resolve()
+    if base not in path.parents or not path.is_file():
+        raise HTTPException(status_code=404, detail="文件不存在")
+    text = path.read_text(encoding="utf-8")
+    headers = {"Cache-Control": "no-cache, no-store, must-revalidate"}
+    if name.endswith(".json"):
+        try:
+            return JSONResponse(json.loads(text), headers=headers)
+        except ValueError as exc:
+            raise HTTPException(status_code=500, detail="该 JSON 产物文件已损坏") from exc
+    media = "text/markdown; charset=utf-8" if name.endswith(".md") else "text/plain; charset=utf-8"
+    return PlainTextResponse(text, media_type=media, headers=headers)
+
+
 @router.get("/tasks/{task_id}/report.html", response_class=HTMLResponse,
             summary="在浏览器里直接看报告（不是下载）")
 async def view_report_html(task_id: str):
@@ -211,20 +244,24 @@ async def view_report_html(task_id: str):
         raise HTTPException(status_code=404, detail="报告尚未生成")
     html_file = _ensure_report_html(task_id, md)
     return HTMLResponse(html_file.read_text(encoding="utf-8"),
-                        headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+                        headers={"Cache-Control": "no-cache, no-store, must-revalidate",
+                                 "Content-Disposition": "inline",
+                                 "X-Content-Type-Options": "nosniff"})
 
 
 # ---------------- 导出星空 S1 产物 ----------------
 
 
-@router.get("/starsky/config", summary="星空 S1 导出目录与插件探测")
+@router.get("/starsky/config", summary="星空 S1 导出目录与插件探测（需正式授权）")
 async def starsky_config():
+    license_service.require_licensed("导出星空 S1 产物")
     return starsky_export_service.config()
 
 
 @router.post("/tasks/{task_id}/export-starsky", response_model=StarskyExportResponse,
              summary="把运行结果导出成星空 S1 标准产物目录")
 async def export_starsky(task_id: str, req: StarskyExportRequest):
+    license_service.require_licensed("导出星空 S1 产物")
     task = _task_or_404(task_id)
     try:
         result = starsky_export_service.export(task, **req.model_dump())
