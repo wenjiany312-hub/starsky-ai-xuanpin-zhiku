@@ -245,6 +245,9 @@ class SelectionEngine:
     def is_running(self, task_id: str) -> bool:
         return task_id in self._jobs
 
+    def has_running_jobs(self) -> bool:
+        return any(not j.done() for j in self._jobs.values())
+
     async def run_blocking(self, task: SelectionTask) -> SelectionTask:
         await self._guarded(task.task_id)
         return task_repository.get_task(task.task_id) or task

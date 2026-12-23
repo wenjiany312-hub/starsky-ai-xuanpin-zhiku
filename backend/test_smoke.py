@@ -1734,6 +1734,7 @@ def _v4_launcher_port_guard():
           patch.object(dl, "is_port_in_use", return_value=True),
           patch.object(dl, "is_healthy", return_value=True),
           patch.object(dl, "_is_our_running_backend", return_value=False),
+          patch.object(dl, "_instance_info", return_value=None),
           patch.object(dl, "_listening_pids", return_value=[53412]),
           patch.object(dl, "_process_desc", return_value="pid 53412 Orca.exe (C:\\Orca\\Orca.exe)"),
           patch.object(dl, "ensure_env", side_effect=AssertionError("不应继续启动环境"))):
@@ -1751,6 +1752,48 @@ def _v4_launcher_port_guard():
         with contextlib.redirect_stdout(buf2):
             ok2 = dl.start()
     assert ok2 is True and adopt.call_count == 1 and "直接复用" in buf2.getvalue(), buf2.getvalue()
+
+    # 另一安装目录的 AI 选品智库在跑时：给出明确目录提示，不误报为外部程序
+    buf3 = io.StringIO()
+    with (patch.object(dl, "MANAGER", None),
+          patch.object(dl, "is_port_in_use", return_value=True),
+          patch.object(dl, "_is_our_running_backend", return_value=False),
+          patch.object(dl, "_instance_info", return_value={"app": "aixp", "version": "4.3.4", "root_dir": "D:\\旧版\\AI选品智库"})):
+        with contextlib.redirect_stdout(buf3):
+            ok3 = dl.start()
+    out3 = buf3.getvalue()
+    assert ok3 is False and "另一个目录的 AI 选品智库" in out3 and "旧版" in out3, out3
+
+    # Windows 下 netstat 偶发为空时，只要 /instance 目录匹配仍视为自家后端
+    with (patch.object(dl.os, "name", "nt"),
+          patch.object(dl, "is_port_in_use", return_value=True),
+          patch.object(dl, "is_healthy", return_value=True),
+          patch.object(dl, "_instance_matches", return_value=True),
+          patch.object(dl, "_listening_pids", return_value=[])):
+        assert dl._is_our_running_backend() is True
+
+    # 桌面端浏览器生命周期：默认禁用；AIXP_AUTO_EXIT=1 且最后一个标签页 bye 才启动退出宽限期
+    import asyncio as _asyncio
+    import os as _os
+    from app.core import lifecycle as _lc
+    with patch.dict(_os.environ, {"AIXP_AUTO_EXIT": "0"}):
+        bl0 = _lc.BrowserLifecycle(grace_seconds=5)
+        bl0.heartbeat("t1")
+        r0 = bl0.bye("t1")
+        assert r0["scheduled"] is False and r0["auto_exit"] is False
+
+    async def _test_lc():
+        with patch.dict(_os.environ, {"AIXP_AUTO_EXIT": "1"}):
+            bl = _lc.BrowserLifecycle(grace_seconds=60)
+            bl.heartbeat("t1")
+            bl.heartbeat("t2")
+            assert bl.bye("t1")["scheduled"] is False
+            assert bl.bye("t2")["scheduled"] is True
+            assert bl._timer_task is not None and not bl._timer_task.done()
+            # 模拟 F5 刷新重连：立即取消倒计时
+            bl.heartbeat("t2")
+            assert bl._timer_task is None or bl._timer_task.cancelled()
+    _asyncio.run(_test_lc())
 
 
 def main() -> int:

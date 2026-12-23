@@ -9,20 +9,51 @@ import os
 import time
 from typing import Any, Dict, List
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 from app.core.config import settings
 from app.core.connectors import connector_registry
 from app.core.llm_gateway import llm_gateway
 from app.core.redact import redact
-from app.core import updater
+from app.core import lifecycle, updater
 
 router = APIRouter(prefix="/system", tags=["系统"])
 
 
 @router.get("/instance", summary="本机后端身份（启动器用来确认 8006 上确实是本安装目录的后端）")
 async def instance_identity():
-    return {"app": "aixp", "backend_dir": str((settings.BASE_DIR / "backend").resolve()), "pid": os.getpid()}
+    return {
+        "app": "aixp",
+        "version": settings.APP_VERSION,
+        "backend_dir": str((settings.BASE_DIR / "backend").resolve()),
+        "root_dir": str(settings.BASE_DIR.resolve()),
+        "pid": os.getpid(),
+        "auto_exit": lifecycle.enabled(),
+    }
+
+
+@router.post("/heartbeat", summary="前端标签页存活心跳（用于桌面端关闭全部页面后自动退出释放端口）")
+async def tab_heartbeat(request: Request):
+    tab_id = ""
+    try:
+        body = await request.json()
+        if isinstance(body, dict):
+            tab_id = str(body.get("tab_id") or "")
+    except Exception:
+        tab_id = ""
+    return lifecycle.browser_lifecycle.heartbeat(tab_id)
+
+
+@router.post("/heartbeat/bye", summary="前端标签页关闭通知（sendBeacon）")
+async def tab_heartbeat_bye(request: Request):
+    tab_id = ""
+    try:
+        body = await request.json()
+        if isinstance(body, dict):
+            tab_id = str(body.get("tab_id") or "")
+    except Exception:
+        tab_id = ""
+    return lifecycle.browser_lifecycle.bye(tab_id)
 
 
 @router.get("/update/check", summary="检查 GitHub 公开仓最新 Release（不修改任何本地文件）")

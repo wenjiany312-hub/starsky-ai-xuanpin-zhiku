@@ -56,6 +56,9 @@ PORT = 8006
 BASE_URL = f"http://127.0.0.1:{PORT}"
 HEALTH_URL = f"{BASE_URL}/health"
 START_TIMEOUT = 40.0
+SHORTCUT_MARKER = ROOT_DIR / "data_storage" / ".shortcut_created"
+# 本机回环请求强制直连，避免 Windows/macOS 系统代理（如 Clash）劫持 127.0.0.1 导致误判端口被占用
+_LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def _say(msg: str = "") -> None:
@@ -129,7 +132,7 @@ def ensure_env() -> bool:
 
 def is_healthy(timeout: float = 2.0) -> bool:
     try:
-        with urllib.request.urlopen(HEALTH_URL, timeout=timeout) as resp:
+        with _LOCAL_OPENER.open(HEALTH_URL, timeout=timeout) as resp:
             return b"healthy" in resp.read(256)
     except Exception:
         return False
@@ -147,9 +150,9 @@ def read_pid() -> int | None:
         return None
 
 
-def _run(cmd: list[str]) -> str:
+def _run(cmd: list[str], timeout: float = 10.0) -> str:
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, timeout=5).stdout or ""
+        return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout).stdout or ""
     except Exception:
         return ""
 
@@ -168,16 +171,35 @@ def _listening_pids(port: int = PORT) -> list[int]:
     return [int(x) for x in out.split() if x.isdigit()]
 
 
+def _instance_info(timeout: float = 2.0) -> dict | None:
+    """读取 8006 上的 AI 选品智库实例身份（直连回环，绕过系统代理）。"""
+    try:
+        with _LOCAL_OPENER.open(BASE_URL + "/api/v1/system/instance", timeout=timeout) as resp:
+            data = json.loads(resp.read(4096).decode("utf-8"))
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def _norm_dir(p: str | Path) -> str:
+    return os.path.normcase(os.path.normpath(str(p)))
+
+
 def _instance_matches() -> bool:
     """确认 8006 上跑的是不是本安装目录的后端；Orca 转发到别的机器/别的目录会返回 false。"""
-    try:
-        with urllib.request.urlopen(BASE_URL + "/api/v1/system/instance", timeout=2.0) as resp:
-            data = json.loads(resp.read(4096).decode("utf-8"))
-        want = os.path.normcase(os.path.normpath(str(BACKEND_DIR.resolve())))
-        got = os.path.normcase(os.path.normpath(str(data.get("backend_dir") or "")))
-        return data.get("app") == "aixp" and bool(got) and got == want
-    except Exception:
+    data = _instance_info()
+    if not data or data.get("app") != "aixp":
         return False
+    got_raw = str(data.get("backend_dir") or "")
+    if not got_raw:
+        return False
+    try:
+        want = _norm_dir(BACKEND_DIR.resolve())
+        got = _norm_dir(Path(got_raw).resolve())
+    except OSError:
+        want = _norm_dir(BACKEND_DIR)
+        got = _norm_dir(got_raw)
+    return got == want
 
 
 def _process_desc(pid: int) -> str:
@@ -216,19 +238,30 @@ def _is_our_backend(pid: int) -> bool:
 def _is_our_running_backend() -> bool:
     if not is_port_in_use() or not is_healthy():
         return False
+    if not _instance_matches():
+        return False
+    # Windows 下 netstat 偶发超时/返回空，不应把已通过 /instance 目录核验的自家后端误判为外部占用
+    if os.name == "nt":
+        return True
     pids = _listening_pids()
-    return bool(pids) and any(_is_our_backend(pid) for pid in pids) and _instance_matches()
+    return bool(pids) and any(_is_our_backend(pid) for pid in pids)
 
 
 def _adopt_pid() -> int | None:
     """pid 文件丢了（手起 / 旧版启动器）时，从端口反查并确认是自己的后端。"""
     if not _is_our_running_backend():
         return None
-    for pid in _listening_pids():
-        if _is_our_backend(pid):
+    data = _instance_info()
+    pid = int(data["pid"]) if data and str(data.get("pid", "")).isdigit() else None
+    if pid and pid > 0:
+        PID_PATH.parent.mkdir(parents=True, exist_ok=True)
+        PID_PATH.write_text(str(pid))
+        return pid
+    for p in _listening_pids():
+        if _is_our_backend(p):
             PID_PATH.parent.mkdir(parents=True, exist_ok=True)
-            PID_PATH.write_text(str(pid))
-            return pid
+            PID_PATH.write_text(str(p))
+            return p
     return None
 
 
@@ -254,8 +287,17 @@ def start() -> bool:
         if _is_our_running_backend():
             if read_pid() is None:
                 _adopt_pid()  # 记下 pid，--stop 才找得到
-            _say(f"[1/2] 本机 AI 选品智库后端已在 {BASE_URL} 运行，直接复用。")
+            _say(f"[1/2] 本机 AI 选品智库后端已在 {BASE_URL} 运行，直接复用并打开页面。")
             return True
+        other = _instance_info()
+        if other and other.get("app") == "aixp":
+            other_root = other.get("root_dir") or other.get("backend_dir") or "另一安装目录"
+            other_ver = other.get("version") or ""
+            _say(f"[ERR] 端口 {PORT} 上正在运行另一个目录的 AI 选品智库{(' v' + other_ver) if other_ver else ''}：")
+            _say(f"      运行中目录：{other_root}")
+            _say(f"      当前目录：  {ROOT_DIR}")
+            _say("      请先关闭那个目录打开的浏览器页面（或运行它的「停止AI选品智库.bat」），再重新双击启动。")
+            return False
         desc = "、".join(_process_desc(pid) for pid in _listening_pids()) or "未知进程"
         _say(f"[ERR] 端口 {PORT} 被其他程序占用：{desc}")
         _say(f"      它不是本目录的 AI 选品智库后端（{ROOT_DIR}），已拒绝复用。")
@@ -268,8 +310,10 @@ def start() -> bool:
     py = backend_python()
     _say(f"[1/2] 启动后端（端口 {PORT}）…  {py}")
     log = open(LOG_PATH, "ab")
+    env = os.environ.copy()
+    env.setdefault("AIXP_AUTO_EXIT", "1")
     kwargs: dict = dict(cwd=str(BACKEND_DIR), stdin=subprocess.DEVNULL,
-                        stdout=log, stderr=subprocess.STDOUT)
+                        stdout=log, stderr=subprocess.STDOUT, env=env)
     if os.name == "nt":
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
     else:
@@ -393,6 +437,20 @@ def create_desktop_shortcut() -> bool:
         return False
 
 
+def _maybe_auto_create_shortcut() -> None:
+    """Windows 首次成功启动时自动生成桌面图标（写标记后，用户主动删掉也不会强行反复创建）。"""
+    if os.name != "nt" or SHORTCUT_MARKER.is_file():
+        return
+    try:
+        shortcut_path = get_desktop_dir() / "AI亚马逊选品智库.lnk"
+        if not shortcut_path.exists():
+            create_desktop_shortcut()
+        SHORTCUT_MARKER.parent.mkdir(parents=True, exist_ok=True)
+        SHORTCUT_MARKER.write_text(time.strftime("%Y-%m-%d %H:%M:%S"), encoding="utf-8")
+    except Exception:
+        pass
+
+
 def launch_services(open_browser: bool = True) -> None:
     _say("=" * 58)
     _say("  AI 亚马逊选品智库")
@@ -400,13 +458,14 @@ def launch_services(open_browser: bool = True) -> None:
     if not start():
         _say("启动失败，没有打开浏览器。")
         sys.exit(1)
+    _maybe_auto_create_shortcut()
     _say(f"[2/2] 打开 {BASE_URL}/")
     if open_browser:
         webbrowser.open(f"{BASE_URL}/")
     _say("-" * 58)
-    _say("  方法论包 · 多数据源取数 · 证据账本 · 一键送往星空 S1")
+    _say("  关闭全部浏览器页面后，后台会在 20 秒内自动退出释放端口。")
     _say(f"  日志：{LOG_PATH}")
-    _say(f"  停止：python {Path(__file__).name} --stop")
+    _say(f"  手动停止：python {Path(__file__).name} --stop")
     _say("=" * 58)
 
 
