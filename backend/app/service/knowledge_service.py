@@ -13,7 +13,7 @@ from app.schema.knowledge import (
 
 class KnowledgeService:
     """
-    选品知识库服务层，深度接管母库 D:\\06-星空的星球\\05-ZCode\\06-选品知识库
+    选品知识库服务层：优先加载内置 knowledge_hub，并支持通过环境变量/本地配置挂接可选外部知识库目录。
     """
 
     def __init__(self):

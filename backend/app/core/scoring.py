@@ -181,7 +181,7 @@ def _hard_blockers(outcomes: List[RuleOutcome], facts: Dict[str, Any], t: Dict[s
 
     headroom = _num(facts.get("ceiling_headroom"))
     if headroom is not None and headroom < 1.0 and not estimated:
-        blockers.append({"rule": "R12", "why": f"实际采购价已高于成本上限（余量 {headroom:.2f} 倍）"})
+        blockers.append({"rule": "R12", "why": f"实际采购价已高于成本上限（上限与报价比 {headroom:.5f}）"})
 
     band = _num(facts.get("review_band_difficulty_pct"))
     natural = _num(facts.get("natural_share"))
@@ -276,7 +276,7 @@ def decide(facts: Dict[str, Any], outcomes: List[RuleOutcome], axes: Dict[str, D
     # 这里的“置信度”＝规则覆盖×证据覆盖，衡量的是“该有的数据有没有”，不是“结论有多确定”。
     # 封顶 90：数据全齐也只说明没有缺项，报告里再出现 100.0 就是把覆盖率冒充成确定性。
     confidence = round(min(90.0, coverage * 100 * (0.9 if total["axis_coverage"] < 0.9 else 1.0)), 1)
-    return {
+    base_verdict = review_profit({
         "verdict": verdict,
         "tier": TIER_KEY.get(verdict, "unknown"),
         "reason": reason,
@@ -290,7 +290,163 @@ def decide(facts: Dict[str, Any], outcomes: List[RuleOutcome], axes: Dict[str, D
         "hard_blockers": hard,
         "confidence": confidence,
         "confidence_level": "高" if confidence >= 75 else "中" if confidence >= 55 else "低",
-    }
+    }, facts)
+    return apply_mainchain_guardrails(base_verdict, facts)
+
+
+def apply_mainchain_guardrails(
+    verdict: Dict[str, Any],
+    facts: Dict[str, Any],
+    prd_doc: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """透明、可解释的主流程护栏复核（保留原五维分/门表，同时显性记录改判依据）。
+
+    规则：
+    1. 硬拦截降档（→ 不做）：
+       - 当前窗口需求证伪（XP-37 / 上游确认证伪）
+       - 已初始化的 prd_sampling 样品体验闸口触发致命一票否决缺陷（XP-33）
+       - 非估算物流下，P25/P50/P75 全部情景采购报价均超广告前采购上限红线
+    2. 封顶有条件做（不得裸判「做」）：
+       - 命中巨头/自营压制伪蓝海（XP-31）或单次促销异动假增长嫌疑（XP-06）
+       - 物流采用缺尺寸默认估算（$4.50 FBA 或 $0 头程）
+       - 估算物流下全部情景超广告前上限红线
+    """
+    if not isinstance(verdict, dict):
+        return verdict
+    current = str(verdict.get("verdict") or "")
+    if current == "未研判":
+        return verdict
+
+    f = facts if isinstance(facts, dict) else {}
+    diag = f.get("demand_growth_diagnosis") if isinstance(f.get("demand_growth_diagnosis"), dict) else {}
+    gflags = diag.get("guardrail_flags") if isinstance(diag.get("guardrail_flags"), dict) else {}
+    three = f.get("three_scenario_economics") if isinstance(f.get("three_scenario_economics"), dict) else {}
+
+    # 也可直接检查实时传入的 prd_doc
+    prd_veto = bool(gflags.get("prd_gate_a_veto"))
+    prd_veto_reason = str(gflags.get("prd_gate_a_reason") or "")
+    if isinstance(prd_doc, dict) and not prd_veto:
+        ga = (prd_doc.get("gates") or {}).get("gate_a_sample_experience") or {}
+        if ga.get("veto_triggered") is True or (ga.get("status") == "FAIL" and (ga.get("open_unacceptable_count") or 0) > 0):
+            prd_veto = True
+            prd_veto_reason = str(ga.get("reason") or "样品体验闸口存在未关闭不可接受缺陷（一票否决）")
+
+    is_est_log = bool(f.get("is_estimated_logistics")) or bool((f.get("cost_model") or {}).get("is_estimated_logistics"))
+    all_exceed = bool(three.get("all_scenarios_exceed_pre_ad_ceiling"))
+
+    checks: List[Dict[str, str]] = []
+    target_verdict: Optional[str] = None  # "不做" or "有条件做"
+
+    if gflags.get("demand_falsified"):
+        msg = "当前窗口伪需求证伪：" + (diag.get("pseudo_demand_summary") or "精确词或站外热点已被证伪")
+        checks.append({"rule_id": "GUARD-DEMAND", "action": "downgrade_no_go", "reason": msg})
+        target_verdict = "不做"
+
+    if prd_veto:
+        msg = "打样闸口 A 一票否决：" + (prd_veto_reason or "存在未关闭不可接受样品缺陷")
+        checks.append({"rule_id": "GUARD-PRD-VETO", "action": "downgrade_no_go", "reason": msg})
+        target_verdict = "不做"
+
+    if all_exceed:
+        if not is_est_log:
+            msg = "三情景采购红线超标：P25/P50/P75 全部情景下当前采购报价均高于广告前采购上限"
+            checks.append({"rule_id": "GUARD-CEILING-ALL", "action": "downgrade_no_go", "reason": msg})
+            target_verdict = "不做"
+        else:
+            msg = "三情景采购红线超标（含物流估算）：P25/P50/P75 均超广告前上限，请先实测包规并压价"
+            checks.append({"rule_id": "GUARD-CEILING-EST", "action": "cap_conditional", "reason": msg})
+            target_verdict = target_verdict or "有条件做"
+
+    if gflags.get("monopoly_fake_blue_ocean"):
+        msg = "伪蓝海/巨头自营压制预警（XP-31）：新品出单份额极低或自营/头部高度集中，最高封顶有条件做"
+        checks.append({"rule_id": "GUARD-FAKE-BLUE", "action": "cap_conditional", "reason": msg})
+        target_verdict = target_verdict or "有条件做"
+
+    if gflags.get("promo_spike_suspect"):
+        msg = "单次促销脉冲异动嫌疑（XP-06）：疑似 Deal/高额 Coupon 冲量，最高封顶有条件做"
+        checks.append({"rule_id": "GUARD-PROMO-SPIKE", "action": "cap_conditional", "reason": msg})
+        target_verdict = target_verdict or "有条件做"
+
+    if is_est_log:
+        est_items = f.get("economics_estimated") or (f.get("cost_model") or {}).get("estimated_items") or ["FBA/头程"]
+        msg = f"物流采用默认估算（{'、'.join(est_items)}，缺实测包规），实测核价前最高封顶有条件做"
+        checks.append({"rule_id": "GUARD-EST-LOGISTICS", "action": "cap_conditional", "reason": msg})
+        target_verdict = target_verdict or "有条件做"
+
+    if not checks:
+        return verdict
+
+    out = dict(verdict)
+    out["guardrail_checks"] = checks
+    changed = False
+    if target_verdict == "不做" and current != "不做":
+        out["verdict"] = "不做"
+        out["tier"] = TIER_KEY["不做"]
+        changed = True
+    elif target_verdict == "有条件做" and current in ("做", "做（降目标、少量首批）"):
+        out["verdict"] = "有条件做"
+        out["tier"] = TIER_KEY["有条件做"]
+        changed = True
+
+    if changed:
+        lead_msg = checks[0]["reason"]
+        if out.get("gate") and isinstance(out["gate"], dict):
+            out["gate"] = dict(out["gate"], verdict=out["verdict"], conclusion=out["verdict"], reason=lead_msg)
+        if not str(out.get("reason") or "").startswith(lead_msg):
+            out["reason"] = f"【主链护栏】{lead_msg}。原判断：{out.get('reason', '')}"
+    return out
+
+
+def review_profit(verdict: Dict[str, Any], facts: Dict[str, Any]) -> Dict[str, Any]:
+    """方法裁决之后再核验成本与缺证红线。绝不允许在缺售价/缺采购成本/缺毛利时凭总分建议采购/立项。"""
+    status = facts.get("economics_status")
+    note = facts.get("economics_note")
+    missing_rules = set(((verdict.get("rule_summary") or {}).get("missing") or []))
+    econ_rules_missing = bool(missing_rules & {"R07", "R11", "R12"})
+    has_sale = (_num(facts.get("sale_price_usd")) or 0) > 0 or (_num(facts.get("sale_price_local")) or 0) > 0
+    has_cost = (
+        (_num(facts.get("purchase_cost_usd")) or 0) > 0
+        or (_num(facts.get("supply_price_cny_median")) or 0) > 0
+        or (_num(facts.get("supply_price_cny_min")) or 0) > 0
+    )
+    has_margin = _num(facts.get("gross_margin_pct")) is not None
+
+    if status == "ok" and has_sale and has_cost and has_margin:
+        if (_num(facts.get("net_profit_after_ad_usd")) or 0) > 0:
+            return verdict
+        note = note or "广告后贡献待复核"
+        cap = "有条件做"
+    elif status in ("failed", "missing", "legacy") or (econ_rules_missing and not (has_sale and has_cost and has_margin)):
+        missing_parts: List[str] = []
+        if not has_sale:
+            missing_parts.append("亚马逊目标售价")
+        if not has_cost:
+            missing_parts.append("采购成本")
+        if not has_margin and has_sale and has_cost:
+            missing_parts.append("毛利精算结果")
+        if not note:
+            note = f"待补证：缺少{'、'.join(missing_parts) or '完整成本精算'}，禁止仅凭总分建议采购/立项"
+        cap = "暂缓"
+    else:
+        return verdict
+    out = dict(verdict)
+    checks = list(out.get("guardrail_checks") or [])
+    if cap == "暂缓" and not any(c.get("rule_id") == "GUARD-MISSING-ECON" for c in checks if isinstance(c, dict)):
+        checks.append({
+            "rule_id": "GUARD-MISSING-ECON",
+            "action": "cap_defer",
+            "reason": note,
+        })
+        out["guardrail_checks"] = checks
+    if out.get("verdict") in ("做", "有条件做", "小批量试款", "做（降目标、少量首批）"):
+        out.update(verdict=cap, tier=TIER_KEY[cap])
+        if out.get("gate"):
+            out["gate"] = dict(out["gate"], verdict=cap, conclusion=cap, reason=note)
+    if out.get("gate") and out["gate"].get("reason") == note:
+        out["reason"] = note
+    elif not str(out.get("reason") or "").startswith(note):
+        out["reason"] = f"{note}。{out.get('reason', '')}"
+    return out
 
 
 def actions_from(outcomes: List[RuleOutcome], limit: int = 8) -> List[Dict[str, str]]:

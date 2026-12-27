@@ -9,8 +9,11 @@ class Settings(BaseSettings):
     用户在界面里改的设置（模型 Key、角色模型、数据源开关）不在这里，见 settings_store.py。
     """
     APP_NAME: str = "AI 选品智库"
-    APP_VERSION: str = "4.3.8"
+    APP_VERSION: str = "5.0.0"
     API_V1_PREFIX: str = "/api/v1"
+    BUNDLED_ONLY: bool = False  # 本机内测禁用外部知识库自动发现
+    LOCAL_OFFLINE: bool = False  # 本机内测离线隔离：禁用外部探活与出站连接
+    MCP_SCAN_HOME: str = ""  # 可选：显式只读扫描本机 Agent MCP 配置的根目录
     DEBUG: bool = False
     SERVER_HOST: str = "127.0.0.1"
     SERVER_PORT: int = 8006
@@ -31,13 +34,12 @@ class Settings(BaseSettings):
     # 星空插件安装目录；留空则自动发现已安装的最新版本（用来读 workflow_state 模板）
     STARSKY_PLUGIN_DIR: str = ""
 
-    # 本地已有选品知识库候选路径（自动发现与挂接）
-    # Mac 布局: 本项目位于 封装的MCP/AI选品智库，母库位于同级 封装的MCP/06-选品知识库
+    # 可选外部知识库候选路径（通过环境变量、本地配置或同级目录自动发现，默认兜底内置 knowledge_hub）
     STARSKY_SELECTION_KB_PATH: str = ""
     STARSKY_ADS_KB_PATH: str = ""
     STARSKY_VOC_DATA_PATH: str = ""
     PRIMARY_SELECTION_KB_PATH: str = str((BASE_DIR.parent / "06-选品知识库").resolve())
-    SECONDARY_SELECTION_KB_PATH: str = r"D:\06-星空的星球\11-Cursor\01-选品知识库"
+    SECONDARY_SELECTION_KB_PATH: str = ""
 
     def _stored_path(self, key: str) -> str:
         try:
@@ -49,11 +51,12 @@ class Settings(BaseSettings):
             return ""
 
     def resolve_selection_kb_paths(self) -> List[Path]:
+        if self.BUNDLED_ONLY:
+            return []
         raw = [
             self.STARSKY_SELECTION_KB_PATH.strip(),
             self._stored_path("selection_kb_path"),
             str(self.BASE_DIR.parent / "06-选品知识库"),
-            "/Volumes/Tool Disk/亚马逊日常/封装的MCP/06-选品知识库",
             self.PRIMARY_SELECTION_KB_PATH,
             self.SECONDARY_SELECTION_KB_PATH,
         ]
@@ -70,11 +73,12 @@ class Settings(BaseSettings):
         return out
 
     def resolve_ads_kb_paths(self) -> List[Path]:
+        if self.BUNDLED_ONLY:
+            return []
         raw = [
             self.STARSKY_ADS_KB_PATH.strip(),
             self._stored_path("ads_kb_path"),
             str(self.BASE_DIR.parent / "04-广告知识库"),
-            "/Volumes/Tool Disk/亚马逊日常/封装的MCP/04-广告知识库",
         ]
         out: List[Path] = []
         seen = set()
@@ -89,11 +93,12 @@ class Settings(BaseSettings):
         return out
 
     def resolve_voc_data_dir(self) -> Path:
+        if self.BUNDLED_ONLY:
+            return self.STORAGE_DIR / "voc"
         raw = [
             self.STARSKY_VOC_DATA_PATH.strip(),
             self._stored_path("voc_data_path"),
             str(self.BASE_DIR.parent / "voc-data"),
-            "/Volumes/Tool Disk/亚马逊日常/封装的MCP/voc-data",
         ]
         for item in raw:
             if not item:

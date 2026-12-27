@@ -17,6 +17,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.core import cost_engine
+from app.core import demand_growth_guard as dgg
+from app.core import evidence_state as ev_state
 from app.core import facts as facts_mod
 from app.core import compliance_checklist
 from app.core import factory_score as factory_mod
@@ -348,21 +350,33 @@ class SelectionEngine:
                 self._skip(run, key, "没有可用的英文关键词，市场数据无法查询")
                 run.sources[key] = {"error": "缺英文关键词"}
 
-        # 5.5 自有数据（上传表补缺）与手填数值
+        # 5.5 自有数据（上传表补缺：支持竞品表与关键词表）与手填数值
         for uid in (run.params.get("upload_ids") or [])[:3]:
             payload = upload_service.as_competition_payload(str(uid))
+            kw_payload = None if payload else upload_service.as_keyword_payload(str(uid))
             meta = (upload_service.load(str(uid)) or {}).get("meta") or {}
+            used_payload = payload or kw_payload
             eid = run.ledger.add(capability="user.upload", connector="upload", tool=meta.get("filename"),
-                                 args={"upload_id": uid}, data=payload, ok=bool(payload),
-                                 error=None if payload else "未找到或不是竞品表", label=f"自有数据：{meta.get('filename') or uid}")
+                                 args={"upload_id": uid}, data=used_payload, ok=bool(used_payload),
+                                 error=None if used_payload else "未找到或无法识别为竞品/关键词表",
+                                 label=f"自有数据：{meta.get('filename') or uid}")
+            for warn in (meta.get("warnings") or []):
+                run.notes.append(f"上传表 {meta.get('filename')}：{warn}")
             if payload and not run.sources.get("competition_upload"):
                 run.sources["competition_upload"] = {"payload": payload, "eid": eid, "connector": "upload"}
                 run.notes.append(f"已用上传表 {meta.get('filename')} 补充竞品数据（{meta.get('rows')} 行）")
+            elif kw_payload and not run.sources.get("keyword_upload"):
+                run.sources["keyword_upload"] = {"payload": kw_payload, "eid": eid, "connector": "upload"}
+                run.notes.append(f"已用上传关键词表 {meta.get('filename')} 提取核心词与搜索量（{len(kw_payload.get('keywords') or [])} 条）")
         overrides = facts_mod.clean_overrides(run.params.get("facts_override"))
         if overrides:
             eid = run.ledger.add(capability="user.override", connector="user", tool="手填", args={},
                                  data=overrides, label="用户手填数值")
             run.sources["override"] = {"facts": overrides, "eid": eid}
+
+        # 5.6 亚马逊竞品 1–5 星评论自动分层与双分母真痛点提取（控流 1–3 ASIN，离线/无源优雅降级）
+        if self.params_flag(run, "check_reviews", True):
+            await self._fetch_competitor_reviews(run, country)
 
         # 同特征竞品筛查 → 六道门参数：用户手填的优先，缺的用样本算出来的补
         auto_peers = facts_mod.peer_params(run.sources)
@@ -419,10 +433,10 @@ class SelectionEngine:
             sym = (eco.get("cost_model") or {}).get("symbol") or "$"
             local_sale = f.get("sale_price_local")
             self._done(run, "economics", f"站点价 {sym}{local_sale} {cur} ｜ 广告前毛利率 {f.get('gross_margin_pct')}% ｜ "
-                                         f"广告后净利率 {f.get('net_margin_after_ad_pct', '—')}% ｜ 保本 CPC "
+                                         f"{f.get('contribution_scope')}贡献率 {f.get('net_margin_after_ad_pct', '—')}% ｜ 保本 CPC "
                                          f"{sym}{(eco.get('cost_model') or {}).get('summary', {}).get('breakeven_cpc_local', '—')}")
         else:
-            self._done(run, "economics", "缺售价或采购价，毛利未计算", status="partial")
+            self._done(run, "economics", f.get("economics_note") or "精算待核", status="partial")
 
         # 9. 规则与结论
         self._begin(run, "rules")
@@ -447,11 +461,39 @@ class SelectionEngine:
                 refs["voc_count"] = vl.get("eid")
         if self.params_flag(run, "ip_reviewed", False):
             facts["ip_reviewed"] = True
+        if any(run.params.get(k) for k in ("anchor_asins", "reverse_branch", "reverse_session_id", "compat_pending")):
+            facts["reverse_context"] = {
+                "anchor_asins": run.params.get("anchor_asins"),
+                "reverse_branch": run.params.get("reverse_branch"),
+                "compat_pending": bool(run.params.get("compat_pending")),
+                "reverse_session_id": run.params.get("reverse_session_id"),
+            }
         if run.sources.get("factory_score"):
             facts["factory_score"] = run.sources["factory_score"]
+        # 上传关键词表补缺（若主源未拿到周搜索量）
+        kw_up = (run.sources.get("keyword_upload") or {}).get("payload")
+        if isinstance(kw_up, dict):
+            facts["uploaded_keywords"] = kw_up.get("keywords") or []
+            if facts.get("search_volume_weekly") is None and kw_up.get("search_volume") is not None:
+                facts["search_volume_weekly"] = kw_up["search_volume"]
+                facts["evidence_refs"]["search_volume_weekly"] = (run.sources.get("keyword_upload") or {}).get("eid", "")
+        # 亚马逊 1–5 星评论双分母真痛点洞察
+        amz_rev = run.sources.get("amazon_reviews")
+        if isinstance(amz_rev, dict) and isinstance(amz_rev.get("insight"), dict):
+            facts["customer_demand_insight"] = amz_rev["insight"]
+            if amz_rev["insight"].get("ok"):
+                facts["has_voc"] = True
+                if amz_rev.get("eid"):
+                    facts["evidence_refs"]["customer_demand_insight"] = amz_rev["eid"]
         comp_res = self._compliance_for(run, facts)
         run.sources["compliance"] = comp_res
         facts["compliance_checklist"] = comp_res
+        # 真需求与市场成长状态综合诊断（XP-37/31/05/06/28）
+        prd_existing = read_json(run.run_dir / "prd_sampling.json", default=None)
+        diag = dgg.diagnose_demand_and_growth(
+            facts, params=run.params, prd_doc=prd_existing if isinstance(prd_existing, dict) else None,
+        )
+        facts["demand_growth_diagnosis"] = diag
         outcomes = rules_mod.evaluate(facts, rule_ids=run.rule_ids, t=t)
         weights = run.weights
         axes = scoring.score_axes(outcomes, facts, weights)
@@ -462,6 +504,46 @@ class SelectionEngine:
         if gate:
             verdict = gates_mod.apply_to_verdict(verdict, gate)
             verdict["decision_mode"] = gate.get("mode", "gates")
+        if gate:
+            verdict = scoring.review_profit(verdict, facts)
+            verdict = scoring.apply_mainchain_guardrails(
+                verdict, facts, prd_doc=prd_existing if isinstance(prd_existing, dict) else None,
+            )
+            gate = verdict.get("gate")
+        else:
+            verdict = scoring.apply_mainchain_guardrails(
+                verdict, facts, prd_doc=prd_existing if isinstance(prd_existing, dict) else None,
+            )
+        verdict["growth_state"] = diag["growth_state"]
+        verdict["growth_state_label"] = diag["growth_state_label"]
+        verdict["pseudo_demand_status"] = diag["pseudo_demand_status"]
+        verdict["pseudo_demand_summary"] = diag["pseudo_demand_summary"]
+        # 阶段二：记录智能适配的产品形态与必过 XP 链摘要，供单品报告与选品台账直接复用
+        try:
+            from app.core import methodology_recommender as _mrec
+            _pt_raw = run.params.get("product_type") or ""
+            _sc_raw = run.params.get("entry_scenario") or ""
+            _xp_raw = run.params.get("xp_chain") or ""
+            _xp_list = [x.strip().upper() for x in (_xp_raw if isinstance(_xp_raw, list) else str(_xp_raw).split(",")) if str(x).strip()]
+            _rec = _mrec.recommend_methodology(
+                product_type=_pt_raw or "standard",
+                entry_scenario=_sc_raw or "zero_trend",
+                target_price_usd=facts.get("sale_price_usd") or facts.get("avg_price_usd"),
+                site=country,
+                keyword=kw or "",
+            )
+            verdict["methodology_adaptation"] = {
+                "product_type": _rec["product_type"],
+                "product_type_label": _rec["product_type_label"],
+                "ledger_product_type": _pt_raw or _rec["ledger_product_type"],
+                "entry_scenario": _rec["entry_scenario"],
+                "entry_scenario_label": _rec["entry_scenario_label"],
+                "recommended_pack_id": _rec["recommended_pack"]["id"],
+                "xp_chain": list(dict.fromkeys(_xp_list + _rec["xp_chain"][:12])),
+            }
+        except Exception:  # noqa: BLE001
+            pass
+        shadow_observations = self._collect_shadow_observations(run, facts)
         actions = scoring.actions_from(outcomes)
         gaps = facts_mod.missing_groups(run.sources)
         pts_txt = verdict["points"] if verdict["points"] is not None else "—"
@@ -482,7 +564,8 @@ class SelectionEngine:
         # 11. 落盘
         self._begin(run, "persist")
         report = self._report(run, facts, outcomes, verdict, actions, built["assumptions"], gaps, narrative, n_status)
-        paths = self._persist(run, facts, outcomes, verdict, actions, built, report)
+        paths = self._persist(run, facts, outcomes, verdict, actions, built, report,
+                              shadow_observations=shadow_observations)
         summary = self._summary(run, facts, outcomes, verdict, actions, gaps, n_status, cov)
         self._done(run, "persist", f"已写入 {run.run_dir.name}/")
         task_repository.update_task(
@@ -639,6 +722,55 @@ class SelectionEngine:
                                    f"{(lead.get('pain_rate') or 0):.0%}{top_pain}")
         else:
             self._done(run, "voc", f"{eid} 获取失败：{(lead.get('error') or '')[:160]}", status="failed")
+
+    async def _fetch_competitor_reviews(self, run: _Run, country: str) -> None:
+        """自动拉取 1–3 个代表直竞 ASIN 的 1–5 星全样本评论，做双分母痛点分层（离线/无源优雅降级）。"""
+        pre = facts_mod.build(run.sources)["facts"]
+        cand_asins: List[str] = []
+        for a in (run.params.get("anchor_asins") or []):
+            ca = facts_mod.clean_asin(a)
+            if ca and ca not in cand_asins:
+                cand_asins.append(ca)
+        comps = [c for c in (pre.get("top_competitors_sample") or []) if isinstance(c, dict) and c.get("asin")]
+        comps.sort(key=lambda c: -(facts_mod._f(c.get("monthly_orders")) or facts_mod._f(c.get("reviews")) or 0))
+        for c in comps:
+            ca = facts_mod.clean_asin(c.get("asin"))
+            if ca and ca not in cand_asins:
+                cand_asins.append(ca)
+            if len(cand_asins) >= 3:
+                break
+        if not cand_asins:
+            return
+        # 若用户/测试已在参数里提供了离线评论样本，直接复用（零网络）
+        raw_reviews: List[Dict[str, Any]] = []
+        if isinstance(run.params.get("asin_reviews_override"), list):
+            raw_reviews = [r for r in run.params["asin_reviews_override"] if isinstance(r, dict)]
+            eid = run.ledger.add(
+                capability="market.asin_reviews", connector="user", tool="asin_reviews_override",
+                args={"asins": cand_asins[:3], "review_scope": "all"}, data={"count": len(raw_reviews)},
+                ok=bool(raw_reviews), label="竞品 1–5 星评论样本（传入数据）",
+            )
+        else:
+            eid = ""
+            for asin in cand_asins[:2]:
+                res = await connector_registry.call(
+                    "market.asin_reviews",
+                    {"asin": asin, "country": country, "review_scope": "all", "slice_by_stars": True, "pages": 1},
+                    timeout=45,
+                )
+                this_eid = run.ledger.add_result(res, label=f"竞品全星级评论（{asin}）")
+                if not eid:
+                    eid = this_eid
+                if res.ok:
+                    parsed = facts_mod.parse_asin_reviews(res.data, res.connector or "", max_items=30, fallback_asin=asin)
+                    raw_reviews.extend(parsed)
+        insight = dgg.analyze_reviews_to_demand_insight(
+            raw_reviews,
+            product_title=run.task.title,
+            keyword=str(run.sources.get("keyword") or ""),
+            site=country,
+        )
+        run.sources["amazon_reviews"] = {"reviews": raw_reviews, "insight": insight, "eid": eid, "asins": cand_asins[:3]}
 
     async def _fetch_extra(self, run: _Run, step_key: str, store_key: str, capability: str,
                            label: str, args: Dict[str, Any], timeout: float = 120) -> None:
@@ -932,7 +1064,9 @@ class SelectionEngine:
         site = run.task.target_market or "US"
         freight_usd = f(p.get("freight_usd")) if f(p.get("freight_usd")) is not None else lg.get("freight_usd")
         fba_usd = f(p.get("fba_fee_usd")) if f(p.get("fba_fee_usd")) is not None else lg.get("fba_fee_usd")
-        referral_pct = self._pct(f(p.get("referral_pct")) or lg.get("referral_pct"), 0.15)
+        referral_pct = f(p.get("referral_pct"))
+        if referral_pct is None:
+            referral_pct = f(lg.get("referral_pct"))
         target_margin_pct = float(t["margin"]["gross_margin_pass_min"])
         sale_local_param = f(p.get("sale_price_local") if p.get("sale_price_local") is not None else None)
         extra: Dict[str, Any] = {
@@ -940,7 +1074,7 @@ class SelectionEngine:
             "return_rate": f(p.get("return_rate")), "tacos_pct": f(p.get("tacos_pct")),
             "cpc_local": f(p.get("cpc_local")), "cvr_pct": f(p.get("cvr_pct")),
             "duty_rate": f(p.get("duty_rate")), "storage_local": f(p.get("storage_local")),
-            "referral_pct": referral_pct,
+            "other_local": f(p.get("other_local")), "ad_mode": p.get("ad_mode"),
         }
         if sale_local_param is not None:
             extra["sale_price_local"] = sale_local_param
@@ -948,13 +1082,15 @@ class SelectionEngine:
         try:
             detail = cost_engine.calc_from_selection(
                 site, sale, cost_cny, freight_usd=freight_usd, fba_fee_usd=fba_usd,
-                referral_pct=referral_pct, cny_usd_rate=f(p.get("cny_usd_rate")) or 7.15,
+                referral_pct=referral_pct, cny_usd_rate=f(p.get("cny_usd_rate")),
                 target_margin_pct=target_margin_pct, **extra)
-        except Exception as exc:  # noqa: BLE001 算价引擎异常不能拖垮整次运行
-            logger.warning("精细成本引擎失败，回落旧毛利口径：%s", exc)
-            run.notes.append(f"精细成本引擎失败（{exc}），本次按旧毛利口径计算")
-
-        if detail.get("ok") and sale and cost_cny:
+            if detail.get("ok") and sale_local_param and sale_local_param > 0:
+                sale = sale_local_param * detail["fx_to_usd"]
+                sale_basis = "参数指定本币售价"
+        except Exception as exc:
+            logger.warning("精细成本引擎失败：%s", exc)
+            detail = {"ok": False, "error": "精算异常，请检查费率与成本输入后重算"}
+        if detail.get("ok") and sale and sale > 0 and cost_cny and cost_cny > 0:
             summary = detail["summary"]
             fx = float(detail.get("fx_to_usd") or 1.0)
             cny_rate = float(detail.get("cny_per_usd") or 7.15)
@@ -989,16 +1125,45 @@ class SelectionEngine:
                 "cny_usd_rate": cny_rate,
                 "size_tier": lg.get("size_tier"),
                 "economics_estimated": list(detail.get("estimated_items") or []),
+                "is_estimated_fba": bool(detail.get("is_estimated_fba")),
+                "is_estimated_shipping": bool(detail.get("is_estimated_shipping")),
+                "is_estimated_logistics": bool(detail.get("is_estimated_logistics")),
                 "cost_model": detail,
+                "economics_status": "ok",
+                "economics_note": summary.get("warning"),
+                "contribution_scope": summary["contribution_scope"],
             }
+            # 主流程原生输出 P25 / P50 / P75 三情景广告前/后采购双上限 + XP-22/09 首单测款资金
+            comp_prices = sorted(
+                float(c["price"]) for c in (pre.get("top_competitors_sample") or [])
+                if isinstance(c, dict) and facts_mod._f(c.get("price")) and float(c["price"]) > 0
+            )
+            p25_l = p50_l = p75_l = None
+            if len(comp_prices) >= 3:
+                def _q(pv: float) -> float:
+                    pos = (len(comp_prices) - 1) * pv
+                    lo = int(pos)
+                    hi = min(lo + 1, len(comp_prices) - 1)
+                    val_usd = comp_prices[lo] + (comp_prices[hi] - comp_prices[lo]) * (pos - lo)
+                    return round(val_usd / fx, 2) if fx > 0 else round(val_usd, 2)
+                p25_l, p50_l, p75_l = _q(0.25), _q(0.50), _q(0.75)
+            after_target = f(p.get("after_ad_target_pct"))
+            batch_qty = int(f(p.get("batch_first_pcs") or p.get("first_batch_qty")) or 300)
+            three = cost_engine.calculate_three_scenarios(
+                detail,
+                p25_local=p25_l, p50_local=p50_l, p75_local=p75_l,
+                after_ad_target_pct=after_target if after_target is not None else 5.0,
+                first_batch_qty=batch_qty,
+            )
+            if three.get("ok"):
+                facts["three_scenario_economics"] = three
+                facts["pre_ad_ceiling_cny"] = three["base_pre_ad_ceiling_cny"]
+                facts["after_ad_ceiling_cny"] = three["base_after_ad_ceiling_cny"]
+                facts["first_batch_budget"] = three["first_batch"]
             if purchase_usd > 0:
                 facts["landed_cost_ratio"] = round((purchase_usd + (freight_usd_out or 0.0)) / max(facts["sale_price_usd"], 0.01), 3)
-                facts["fba_fee_ratio"] = round(facts["fba_fee_usd"] / max(facts["sale_price_usd"], 0.01), 3)
-                ceiling_cny = summary.get("cost_ceiling_cny")
-                if ceiling_cny is not None:
-                    ceiling_usd = round(float(ceiling_cny) / cny_rate, 2)
-                    facts["cost_ceiling_usd"] = ceiling_usd
-                    facts["ceiling_headroom"] = round(ceiling_usd / purchase_usd, 3) if purchase_usd > 0 else None
+                facts["fba_fee_ratio"] = round(fba_usd_out / max(facts["sale_price_usd"], 0.01), 3)
+            self._set_ceiling(facts, detail)
             assumptions = [
                 f"售价取自：{sale_basis}（${sale} USD 口径，站点含税价 {detail.get('symbol')}{sale_local:g} {detail.get('currency')}）",
                 f"采购价取自：{cost_basis}（¥{cost_cny}）",
@@ -1009,42 +1174,72 @@ class SelectionEngine:
                 assumptions.append(lg["freight_note"])
             res = {"facts": facts, "assumptions": assumptions, "cost_model": detail}
         else:
-            # 缺售价/采购价等关键输入时回落旧口径（不伪造毛利），但仍保留成本模型里的估算明细
-            res = facts_mod.economics(
-                sale, cost_cny,
-                cny_usd=f(p.get("cny_usd_rate")) or 7.15,
-                freight_usd=freight_usd, fba_fee_usd=fba_usd, referral_pct=referral_pct,
-                target_margin_pct=target_margin_pct,
-            )
-            res["assumptions"].append("毛利未扣广告（通常占售价 5–15%）、退货损耗（3–8%）与关税")
-            if sale:
-                res["assumptions"].insert(0, f"售价取自：{sale_basis}（${sale}）")
-            if cost_cny:
-                res["assumptions"].insert(1 if sale else 0, f"采购价取自：{cost_basis}（¥{cost_cny}）")
-            if lg.get("fba_fee_usd") and f(p.get("fba_fee_usd")) is None:
-                if lg.get("fba_fee_source"):
-                    res["assumptions"].append(
-                        f"FBA 配送费 ${lg['fba_fee_usd']} 取自{lg['fba_fee_source']}的亚马逊实际配送费"
-                        f"（参照 {lg.get('ref_asin')} 的包装尺寸），非估算值")
-                else:
-                    res["assumptions"].append(
-                        f"FBA 按 SIF 费率表计算：旺季 ${lg['fba_fee_usd']} / 淡季 ${lg.get('fba_fee_off_peak_usd')}"
-                        f"（尺寸段 {lg.get('size_tier') or '—'}，参照 {lg.get('ref_asin')} 包装，取旺季保守值）")
-                res["facts"]["size_tier"] = lg.get("size_tier") or res["facts"].get("size_tier")
-            if lg.get("freight_note") and f(p.get("freight_usd")) is None:
-                res["assumptions"].append(lg["freight_note"])
-            if detail.get("ok"):
-                res["cost_model"] = detail
-            if not res["facts"].get("currency"):
-                table = cost_engine.load_fee_table(site)
-                res["facts"].update({"currency": table["currency"]})
-        has_p = res["facts"].get("gross_margin_pct") is not None
-        res["eid"] = run.ledger.add(capability="calc.economics", connector="local", tool="cost_engine+facts.economics",
+            missing_sale = not sale or sale <= 0
+            missing_cost = not cost_cny or cost_cny <= 0
+            missing = missing_sale or missing_cost
+            local_ref = pre.get("competitor_price_local_median")
+            local_cur = pre.get("competitor_price_currency") or site
+            if missing_sale and missing_cost:
+                note = "待补证：缺亚马逊目标售价与采购报价，无法精算毛利与保本 CPC"
+            elif missing_sale:
+                ref_bits = [f"1688 页面标价中位参考 ¥{cost_cny:g}（起价口径，非含税成交价）"]
+                if local_ref:
+                    ref_bits.append(f"{site} 站竞品本币中位参考 {local_ref:g} {local_cur}（未确认美元口径）")
+                note = f"待补证：缺亚马逊目标售价（已取到 {'；'.join(ref_bits)}），补齐目标售价后即可精算毛利与保本 CPC"
+            elif missing_cost:
+                note = f"待补证：缺 1688/工厂采购报价（已有亚马逊目标售价参考 ${sale:g}），补齐采购价后即可精算毛利"
+            else:
+                note = detail.get("error") or "精算失败，请复核"
+            run.notes.append(note)
+            out_facts: Dict[str, Any] = {
+                "economics_status": "missing" if missing else "failed",
+                "economics_note": note,
+            }
+            if sale and sale > 0:
+                out_facts["sale_price_usd"] = sale
+            res = {"facts": out_facts, "assumptions": [note]}
+        has_p = res["facts"]["economics_status"] == "ok"
+        res["eid"] = run.ledger.add(capability="calc.economics", connector="local", tool="cost_engine",
                                     args={"sale_price_usd": sale, "purchase_price_cny": cost_cny, "site": site},
                                     data={k: v for k, v in res["facts"].items() if k != "cost_model"},
-                                    ok=has_p, error=None if has_p else "缺售价或采购价",
+                                    ok=has_p, error=None if has_p else res["facts"]["economics_note"],
                                     label="精细成本与保本 CPC 测算（本地计算）")
         return res
+
+    @staticmethod
+    def _set_ceiling(facts, detail):
+        amount = detail["summary"]["cost_ceiling_cny"]
+        facts["cost_ceiling_usd"] = round(amount / detail["cny_per_usd"], 2)
+        headroom = amount / detail["inputs"]["purchase_cost_cny"]
+        # 靠近硬门时保留原比值，避免超限一分钱被四舍五入成 1。
+        facts["ceiling_headroom"] = headroom if round(headroom, 3) == 1 else round(headroom, 3)
+        facts["target_cpc_local"] = detail["summary"]["target_cpc_local"]
+
+    def _retarget_profit(self, facts, thresholds):
+        """只切换广告前目标；旧记录缺精算输入时禁止臆造成本。"""
+        detail = facts.get("cost_model") or {}
+        inputs = detail.get("replay_inputs") if isinstance(detail, dict) else None
+        if inputs and facts.get("economics_status") == "ok":
+            try:
+                replay = dict(inputs, target_margin_pct=thresholds["margin"]["gross_margin_pass_min"])
+                updated = cost_engine.calculate(replay)
+                sm = updated["summary"]
+                if any(sm[k] != detail["summary"][k] for k in
+                       ("pre_ad_profit_local", "net_profit_usd", "breakeven_cpc_local")):
+                    raise ValueError("费率或成本快照不一致")
+                self._set_ceiling(facts, updated)
+                facts.update(cost_model=dict(updated, replay_inputs=replay), economics_note=sm["warning"])
+                return
+            except Exception as exc:
+                logger.warning("成本快照复算失败：%s", exc)
+                facts.update(economics_status="failed", economics_note="成本快照复算失败，请重新精算")
+        if facts.get("economics_status") not in ("failed", "missing"):
+            facts.update(economics_status="legacy", economics_note="历史记录缺完整精算快照，请重新精算")
+        for key in ("cost_model", "cost_ceiling_usd", "ceiling_headroom", "target_cpc_local",
+                    "gross_margin_pct", "net_profit_usd", "net_margin_after_ad_pct",
+                    "net_profit_after_ad_usd", "breakeven_acos_pct", "breakeven_cpc_local",
+                    "breakeven_cpc_usd", "contribution_scope"):
+            facts.pop(key, None)
 
     # ---------------- 工厂评分 / Shopee 比价 / 合规清单 ----------------
 
@@ -1184,7 +1379,7 @@ class SelectionEngine:
         rule_lines = "\n".join(
             f"{o.id} {o.name}: {o.status} 值={o.value} 阈值={o.threshold} 证据={o.evidence_id or '-'}" for o in outcomes)
         system = ("你是资深亚马逊选品顾问。结论已由规则引擎确定，你只负责解读，不得更改结论、不得编造数据。"
-                  "net_profit_usd 是未扣广告、退货与关税的单件估算毛利，不能写成净利。"
+                  "net_profit_usd 是广告前贡献，net_profit_after_ad_usd 按 contribution_scope 区分广告单和混合贡献，广告单亏损不能推断全店亏损。"
                   "引用数字必须来自给定事实，并在数字后标注证据编号（如 EV-03）。缺数据就直说缺。中文，简洁务实。")
         pack = run.pack or {}
         lens_parts = []
@@ -1313,15 +1508,26 @@ class SelectionEngine:
             if cost is not None and ceiling is not None:
                 num += (f"；采购 ${_fmt(cost)} 已超上限 ${_fmt(ceiling)}" if cost > ceiling
                         else f"；采购 ${_fmt(cost)}，上限 ${_fmt(ceiling)}")
-            nxt = "毛利未扣广告/退货/关税；拿到真实报价与重量后复核"
+            nxt = facts.get("economics_note") or "广告前贡献已计退货、仓储和关税假设，请核实报价与重量"
+            if facts.get("economics_note"):
+                mark = "🟠 **待复核**"
             if facts.get("economics_estimated"):
                 notes.append(f"成本里的{'、'.join(facts['economics_estimated'])}是估的，别拿这个毛利当承诺。")
-        elif facts.get("sale_price_usd"):
-            mark, num = "🟠 **算不全**", "有售价，缺采购价"
-            nxt = "填一个采购价，或接 Sorftime 取 1688 报价"
+        elif facts.get("economics_note"):
+            mark, num, nxt = "🟠 **待补证**", "未完成精算（见口径说明）", facts["economics_note"]
+        elif facts.get("sale_price_usd") and not (facts.get("supply_price_cny_median") or facts.get("supply_price_cny_min")):
+            mark, num = "🟠 **待补证**", "有亚马逊售价，缺采购报价"
+            nxt = "填一个采购价，或接 Sorftime / 1688 本地抓取取报价"
+        elif (facts.get("supply_price_cny_median") or facts.get("supply_price_cny_min")) and not facts.get("sale_price_usd"):
+            sup_ref = facts.get("supply_price_cny_median") or facts.get("supply_price_cny_min")
+            loc_ref = facts.get("competitor_price_local_median")
+            loc_cur = facts.get("competitor_price_currency") or ""
+            extra_loc = f"；站点竞品本币中位 {loc_ref} {loc_cur} 未换算美元" if loc_ref else ""
+            mark, num = "🟠 **待补证**", f"缺目标售价（已取到 1688 标价中位参考 ¥{_fmt(sup_ref)}{extra_loc}）"
+            nxt = "在工作台补充目标售价后即可精算毛利，不以总分替代成本账"
         else:
-            mark, num = "⚪ **答不了**", "售价、采购价都没拿到"
-            nxt = "接 SIF 或西柚取头部售价，再接 Sorftime 取 1688 报价"
+            mark, num = "⚪ **待补证**", "亚马逊目标售价与采购报价均未取到"
+            nxt = "接 SIF/西柚取竞品售价并补采购价后再测算毛利"
         rows.append(f"| 能不能赚钱 | {mark} | {num} | {nxt} |")
 
         # ② 侵权：关键词检索只能排除「同名专利」，外观和商标它查不到，不能写成「无风险」
@@ -1380,6 +1586,54 @@ class SelectionEngine:
             out += [f"- {n}" for n in notes] + [""]
         return out
 
+    @staticmethod
+    def _demand_growth_block(facts: Dict[str, Any]) -> List[str]:
+        """真需求分层痛点、市场成长状态与三情景采购双上限摘要。"""
+        out: List[str] = []
+        diag = facts.get("demand_growth_diagnosis")
+        ins = facts.get("customer_demand_insight")
+        if isinstance(diag, dict) or (isinstance(ins, dict) and ins.get("ok")):
+            out += ["## 真需求分层与市场成长状态", ""]
+            if isinstance(diag, dict):
+                out.append(f"- **市场成长状态**：{diag.get('growth_state_label') or '待补证'} ｜ **伪需求排雷**：{diag.get('pseudo_demand_label') or '待补证'}")
+                if diag.get("pseudo_demand_summary"):
+                    out.append(f"- **核心诊断**：{diag['pseudo_demand_summary']}")
+                if diag.get("xp05_variation_note"):
+                    out.append(f"- {diag['xp05_variation_note']}")
+                if diag.get("xp06_promo_note"):
+                    out.append(f"- {diag['xp06_promo_note']}")
+            if isinstance(ins, dict) and ins.get("ok"):
+                out.append(f"- **真实购买任务（XP-01）**：{ins.get('core_buying_job')}")
+                out.append(f"- **评论双分母痛点（抽检 {ins.get('review_sample_count')} 条，1–3星 {ins.get('neg_count')} 条）**：{ins.get('pain_summary_line')}")
+                if ins.get("must_keep_values"):
+                    out.append(f"- **4–5星必保价值（XP-14/32）**：{'；'.join(ins['must_keep_values'][:3])}")
+            out.append("")
+        three = facts.get("three_scenario_economics")
+        if isinstance(three, dict) and three.get("ok"):
+            sym = three.get("symbol") or "$"
+            out += [
+                "## 三情景采购双上限与首批测款资金",
+                "",
+                f"- 价带口径：{three.get('price_basis')} ｜ 当前采购价：¥{three.get('purchase_cost_cny')} ｜ 广告前目标 {three.get('before_target_pct')}% / 广告后目标 {three.get('after_target_pct')}%",
+                "",
+                "| 情景 | 售价 | 广告前毛利率 | 广告后净利率 | 广告前采购上限 | 广告后采购上限 | 双达标 |",
+                "|---|---:|---:|---:|---:|---:|:---:|",
+            ]
+            for sc in three.get("scenarios") or []:
+                out.append(
+                    f"| {sc['label']} | {sym}{sc['sale_local']} | {sc['pre_ad_margin_pct']}% | "
+                    f"{sc['after_ad_margin_pct']}% | ¥{sc['pre_ad_ceiling_cny']} | ¥{sc['after_ad_ceiling_cny']} | "
+                    f"{'✅' if sc['dual_pass'] else '❌'} |"
+                )
+            fb = three.get("first_batch") or {}
+            if fb:
+                out += [
+                    "",
+                    f"- **首批测款资金（XP-22 / XP-09）**：建议 {fb.get('qty')} 件 ｜ 采购货款 ¥{fb.get('goods_cny')} ｜ 含头程关税周转资金 ¥{fb.get('working_capital_cny')}（约 ${fb.get('working_capital_usd')}） ｜ 零回收最大止损敞口 ¥{fb.get('zero_recovery_max_loss_cny')}",
+                    "",
+                ]
+        return out
+
     def _money_block(self, facts: Dict[str, Any]) -> List[str]:
         """钱怎么算的：把单位经济逐项摊开，标清哪几项是估的。
 
@@ -1401,9 +1655,9 @@ class SelectionEngine:
                          "1688 搜索页起价折算" if cny else "运行参数指定"))
         if facts.get("freight_usd") is not None:
             rows.append(("头程", f"${_fmt(facts['freight_usd'])}", "估（采购价比例或体积重量）"
-                         if "头程运费" in est else "按体积/实重估算"))
+                         if "头程运费" in est else "输入或物流测算"))
         if facts.get("fba_fee_usd") is not None:
-            rows.append(("FBA 配送费", f"${_fmt(facts['fba_fee_usd'])}", "粗估 $4.50" if "FBA 配送费" in est
+            rows.append(("FBA 配送费", f"${_fmt(facts['fba_fee_usd'])}", "按站点估算" if "FBA 配送费" in est
                          else "亚马逊费率表 / 实际配送费"))
         if facts.get("referral_fee_usd") is not None:
             rows.append(("平台佣金", f"${_fmt(facts['referral_fee_usd'])}", "按售价比例"))
@@ -1709,21 +1963,31 @@ class SelectionEngine:
             est = "、".join(facts.get("economics_estimated") or []) or "无"
             p3 = (f"**利润与保本 CPC**：{site} 站含税价 {sym}{_fmt(cm.get('inputs', {}).get('sale_price_local') or facts.get('sale_price_local'))} {cur}，"
                   f"扣 VAT/GST {facts.get('vat_rate_pct', 0)}% 后广告前毛利率 {_fmt(facts.get('gross_margin_pct'))}%、"
-                  f"广告后净利率 {_fmt(facts.get('net_margin_after_ad_pct'))}%；"
+                  f"{facts.get('contribution_scope', '广告后')}贡献率 {_fmt(facts.get('net_margin_after_ad_pct'))}%；"
                   f"保本 ACoS {_fmt(facts.get('breakeven_acos_pct'))}%，保本 CPC {sym}{_fmt(facts.get('breakeven_cpc_local'))}"
                   + (f"，达成目标毛利的目标 CPC 上限 {sym}{_fmt(facts.get('target_cpc_local'))}" if facts.get("target_cpc_local") is not None else "")
                   + f"；估算项：{est}。")
-        elif facts.get("sale_price_usd"):
-            p3 = "**利润与保本 CPC**：有售价但缺采购价，无法精算毛利与保本 CPC。"
+        elif facts.get("economics_note"):
+            p3 = "**利润与保本 CPC**：" + facts["economics_note"]
+        elif facts.get("sale_price_usd") and not (facts.get("supply_price_cny_median") or facts.get("supply_price_cny_min")):
+            p3 = "**利润与保本 CPC**：待补证（有亚马逊目标售价，缺 1688/工厂采购价，无法精算毛利与保本 CPC）。"
+        elif (facts.get("supply_price_cny_median") or facts.get("supply_price_cny_min")) and not facts.get("sale_price_usd"):
+            sup_ref = facts.get("supply_price_cny_median") or facts.get("supply_price_cny_min")
+            p3 = (f"**利润与保本 CPC**：待补证（缺亚马逊目标售价，无法精算；已取到 1688 页面标价中位参考 ¥{_fmt(sup_ref)}，"
+                  f"该值为起价参考而非含税成交价）。")
         else:
-            p3 = "**利润与保本 CPC**：售价、采购价都未取到，无法测算。"
+            p3 = "**利润与保本 CPC**：待补证（亚马逊目标售价与采购价均未取到，无法测算）。"
 
         # 4 供应链与微改良
         fs = facts.get("factory_score") or {}
         sl = fs.get("shortlist") or []
         top = sl[0] if sl else {}
-        suggestions = factory_mod.improvement_suggestions(self._pain_points(facts),
-                                                          offers=factory_mod.extract_offers((run.sources.get("supply") or {}).get("payload")))
+        cat_hint = f"{run.task.title} {facts.get('keyword') or ''} {facts.get('keyword_zh') or ''}"
+        suggestions = factory_mod.improvement_suggestions(
+            self._pain_points(facts),
+            offers=factory_mod.extract_offers((run.sources.get("supply") or {}).get("payload")),
+            category_hint=cat_hint,
+        )
         if facts.get("supply_offers"):
             sup = (f"**供应链与微改良**：1688 命中 {_fmt(facts.get('supply_offers'))} 条报价，"
                    f"标价中位 ¥{_fmt(facts.get('supply_price_cny_median'))}，最低起订 {_fmt(facts.get('supply_moq_min'))}")
@@ -1780,13 +2044,13 @@ class SelectionEngine:
         L.append("")
         L += ["**保本与压力指标：**", "",
               f"- 广告前单件贡献毛利：{sym}{_fmt(sm.get('pre_ad_profit_local'))}（{_fmt(sm.get('pre_ad_margin_pct'))}%）；"
-              f"广告后单件净利：{sym}{_fmt(sm.get('net_profit_local'))}（净利率 {_fmt(sm.get('net_margin_after_ad_pct'))}%，ROI {_fmt(sm.get('roi_pct'))}%）",
+              f"{sm.get('contribution_scope', '广告后')}贡献：{sym}{_fmt(sm.get('net_profit_local'))}（贡献率 {_fmt(sm.get('net_margin_after_ad_pct'))}%，ROI {_fmt(sm.get('roi_pct'))}%）",
               f"- 保本 ACoS：{_fmt(sm.get('breakeven_acos_pct'))}%；保本 CPC：{sym}{_fmt(sm.get('breakeven_cpc_local'))}"
               f"（约 ${_fmt(sm.get('breakeven_cpc_usd'))}）；目标毛利下的 CPC 上限：{sym}{_fmt(sm.get('target_cpc_local'))}",
-              f"- 采购成本上限：¥{_fmt(sm.get('cost_ceiling_cny'))}/件（按目标净利率 {_fmt(inputs.get('target_margin_pct'))}% 反推）"]
+              f"- 采购成本上限：¥{_fmt(sm.get('cost_ceiling_cny'))}/件（按目标广告前毛利率 {_fmt(inputs.get('target_margin_pct'))}% 反推）"]
         if sm.get("warning"):
             L.append(f"- ⚠️ {sm.get('warning')}")
-        L += ["", "| 压测情景 | 广告后净利（本币） | 较基准 | 净利率 | 是否盈利 | 达标利率 |", "|---|---|---|---|---|---|"]
+        L += ["", "| 压测情景 | 情景贡献（本币） | 较基准 | 贡献率 | 是否盈利 | 广告前达标 |", "|---|---|---|---|---|---|"]
         for sc in cm.get("stress_tests") or []:
             L.append(f"| {sc.get('label')} | {sym}{_fmt(sc.get('net_profit_local'))} | {sym}{_fmt(sc.get('profit_delta_local'))} | "
                      f"{_fmt(sc.get('net_margin_after_ad_pct'))}% | {'✅' if sc.get('still_profitable') else '❌'} | "
@@ -1824,8 +2088,12 @@ class SelectionEngine:
             L.append("")
         L += ["### 痛点微改良与询厂建议", ""]
         payload = (run.sources.get("supply") or {}).get("payload")
-        suggestions = factory_mod.improvement_suggestions(self._pain_points(facts),
-                                                          offers=factory_mod.extract_offers(payload))
+        cat_hint = f"{run.task.title} {facts.get('keyword') or ''} {facts.get('keyword_zh') or ''}"
+        suggestions = factory_mod.improvement_suggestions(
+            self._pain_points(facts),
+            offers=factory_mod.extract_offers(payload),
+            category_hint=cat_hint,
+        )
         L += [f"- {s}" for s in suggestions] + [""]
         L += ["> 七维分为页面可见信号初评（1–5 分），不等于审厂结论；正式下单前请让工厂寄样并书面确认改款、MOQ、交期与验货标准。", ""]
         return L
@@ -1861,6 +2129,44 @@ class SelectionEngine:
                if facts.get("image_product_zh") or facts.get("image_keyword") else []),
              f"- 方法论：{(run.pack or {}).get('name') or task.method_pack_id or '星空 S1 快速版'} ｜ 证据：{run.ledger.summary_line()}", ""]
         L += self._executive_brief(run, facts, verdict, actions, gaps)
+        # 理性决策边界、数据口径追溯与人工 IP 复核边界
+        used_sources = sorted({
+            str(it.get("connector") or "local") for it in run.ledger.items if it.get("ok")
+        })
+        ip_hits = facts.get("ip_findings_count")
+        L += [
+            "## 决策边界与数据口径追溯",
+            "",
+            "> **决策边界声明**：本报告用于加速选品排查与风险过滤，**不替卖家拍板立项或下单**；正式采购前请务必结合资金承受度、工厂含税书面核价、实物拿样质检与合规复核做最终判断。",
+            "",
+            f"- **目标站点与采集时间**：{task.target_market} ｜ 采集/生成于 {now()} ｜ 有效数据源：{('、'.join(used_sources)) if used_sources else '仅本地规则（无外部实测源）'}",
+            f"- **价格与成本口径区分**：亚马逊目标售价口径（{'$' + _fmt(facts.get('sale_price_usd')) if facts.get('sale_price_usd') else '待补证'}）"
+            f" ≠ 1688 搜索页标价中位参考（{'¥' + _fmt(facts.get('supply_price_cny_median')) + '，起价非成交价' if facts.get('supply_price_cny_median') else '待补证'}）；"
+            f"任何缺失项均标为「待补证」，绝不以 0 代替、也不允许仅凭总分建议采购。",
+            f"- **数据覆盖与置信度**：数据覆盖 {verdict['data_coverage']:.0%} ｜ 置信度 {verdict['confidence_level']}（{verdict['confidence']}） ｜ 缺失项 {len(gaps)} 项",
+            f"- **人工知识产权复核边界**：{'专利关键词初筛命中 ' + str(int(ip_hits)) + ' 条' if ip_hits is not None else '尚未完成专利初筛'}；"
+            f"关键词检索仅作初筛参考，**不构成不侵权法律结论**，正式开模/下单前须由人工复核外观专利、权利要求与商标注册状态。",
+            "",
+        ]
+        # 若使用用户 DIY 自定义方案，透明列出自定义规则核查结果
+        pack = run.pack or {}
+        if pack.get("source") == "user":
+            L += [
+                f"## 自定义选品方案核查（{pack.get('name') or task.method_pack_id}）",
+                "",
+                f"> 本次运行启用了本机自定义选品方案 **`{pack.get('name')}`**（`{pack.get('id')}`）；下表透明展示该方案生效规则与门槛的核查结果。",
+                "",
+                "| 规则 | 状态 | 实测值 | 方案门槛（过/警） | 证据 |",
+                "|---|---|---|---|---|",
+            ]
+            for o in outcomes:
+                th = o.threshold or {}
+                ths = f"{th.get('pass')} / {th.get('warn')}" if isinstance(th, dict) and th.get("warn") is not None else str(th.get("pass") if isinstance(th, dict) else th)
+                val = _fmt(o.value, o.unit) if o.unit == "占比" else (f"{_fmt(o.value)} {o.unit}".strip() if o.value is not None else "待补证")
+                L.append(f"| {o.id} {o.name}{' 🔒' if o.hard else ''} | {STATUS_ICON.get(o.status, '')} {o.status} | {val} | {ths} | {o.evidence_id or '—'} |")
+            L.append("")
+            if pack.get("factory_focus"):
+                L += ["**自定义方案工厂关注项：**"] + [f"- {x}" for x in (pack.get("factory_focus") or [])] + [""]
         L += ["## 核心结论", "", verdict["reason"], ""]
         gate = verdict.get("gate") or {}
         L += self._product_block(run)
@@ -1868,6 +2174,7 @@ class SelectionEngine:
         L += self._peer_block(run, facts)
         L += self._voc_lead_block(facts)
         L += self._three_answers(facts, run.sources)
+        L += self._demand_growth_block(facts)
         L += self._money_block(facts)
         L += self._cost_detail_block(facts)
         L += launch_strategy.to_markdown(launch_strategy.build_strategy(facts, verdict, facts.get("cost_model")))
@@ -1958,19 +2265,89 @@ class SelectionEngine:
             L += ["", "运行备注：" + "；".join(run.notes)]
         return "\n".join(L) + "\n"
 
-    def _persist(self, run: _Run, facts, outcomes, verdict, actions, built, report) -> Dict[str, str]:
+    @staticmethod
+    def _collect_shadow_observations(run: _Run, facts: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """观察态记录（observe_only=True）：只记录命中与缺口，绝不改判主结论或污染覆盖率。"""
+        obs: List[Dict[str, Any]] = []
+        params = run.params or {}
+
+        # 1) 宽词 vs 同形态精确词双取证观察（XP-37）
+        dual = facts.get("dual_demand_check")
+        if isinstance(dual, dict) and dual.get("state"):
+            obs.append(ev_state.build_shadow_observation(
+                rule_id="OBS-XP37-DUAL-DEMAND",
+                module="dual_demand",
+                title="宽词与同形态精确词双取证",
+                state=str(dual.get("state")),
+                summary=str(dual.get("reason") or ""),
+                observe_only=True,
+                metrics={
+                    "broad": dual.get("broad"),
+                    "exact": dual.get("exact"),
+                    "exact_to_broad_ratio": dual.get("exact_to_broad_ratio"),
+                    "broad_proxy_blocked": bool(dual.get("broad_proxy_blocked")),
+                },
+                missing_fields=dual.get("missing_fields") or [],
+                falsified_hypothesis=dual.get("falsified_hypothesis"),
+            ))
+
+        # 2) 逆向找品线索兼容性待验证观察（XP-19/21）
+        if params.get("reverse_branch") or params.get("anchor_asins") or params.get("compat_pending"):
+            compat_pending = bool(params.get("compat_pending", True))
+            obs.append(ev_state.build_shadow_observation(
+                rule_id="OBS-REVERSE-COMPAT",
+                module="reverse_discovery",
+                title="逆向线索物理兼容性核验",
+                state=ev_state.PENDING_VERIFICATION if compat_pending else ev_state.EVIDENCE_SUPPORTED,
+                summary=("来自逆向找品的配件/改款线索尚缺物理兼容性实测证据，仅作观察提示，建议打样前核对接口与内净尺寸"
+                         if compat_pending else "逆向找品线索已补录物理兼容性证据"),
+                observe_only=True,
+                metrics={
+                    "reverse_branch": params.get("reverse_branch"),
+                    "anchor_asins": params.get("anchor_asins"),
+                    "reverse_session_id": params.get("reverse_session_id"),
+                    "compat_pending": compat_pending,
+                },
+                missing_fields=["physical_compatibility_evidence"] if compat_pending else [],
+            ))
+
+        # 3) 上游显式传入的观察态记录（如站外热点证伪带入）
+        for item in (params.get("shadow_observations") or []):
+            if isinstance(item, dict) and item.get("rule_id") and item.get("state"):
+                obs.append(ev_state.build_shadow_observation(
+                    rule_id=str(item["rule_id"]),
+                    module=str(item.get("module") or "external"),
+                    title=str(item.get("title") or item["rule_id"]),
+                    state=str(item["state"]),
+                    summary=str(item.get("summary") or ""),
+                    observe_only=True,
+                    metrics=item.get("metrics") if isinstance(item.get("metrics"), dict) else {},
+                    missing_fields=item.get("missing_fields") or [],
+                    falsified_hypothesis=item.get("falsified_hypothesis"),
+                    evidence_refs=item.get("evidence_refs") or [],
+                ))
+        return obs
+
+    def _persist(self, run: _Run, facts, outcomes, verdict, actions, built, report,
+                 shadow_observations: Optional[List[Dict[str, Any]]] = None) -> Dict[str, str]:
         d = run.run_dir
         run.ledger.save(d)
         write_json(d / "facts.json", {"facts": facts, "assumptions": built["assumptions"],
                                       "evidence_ratio": run.ledger.coverage()["ratio"]}, indent=1)
         write_json(d / "verdict.json", {"verdict": verdict, "rules": [o.to_dict() for o in outcomes],
                                         "actions": actions, "method_pack": (run.pack or {}).get("id"),
-                                        "weights": run.weights}, indent=1)
+                                        "weights": run.weights,
+                                        "shadow_observations": list(shadow_observations or [])}, indent=1)
         write_json(d / "run.json", {"task": run.task.model_dump(mode="json"), "steps": run.steps,
                                     "notes": run.notes, "finished_at": now()}, indent=1)
         write_text(d / "report.md", report)
         # 交付给人看的是这份 HTML；md 留着做机器可读的底稿与回溯
-        write_text(d / "report.html", report_html.render(report))
+        prd_doc = read_json(d / "prd_sampling.json", default=None)
+        write_text(d / "report.html", report_html.render(
+            report,
+            shadow_observations=list(shadow_observations or []) or None,
+            prd_sampling=prd_doc if isinstance(prd_doc, dict) else None,
+        ))
         task_repository.save_report_markdown(run.task_id, report)  # 旧接口兼容
         return {"report": str(d / "report.md"), "report_html": str(d / "report.html")}
 
@@ -1980,19 +2357,28 @@ class SelectionEngine:
                "confidence": v["confidence"], "confidence_level": v["confidence_level"],
                "data_coverage": v["data_coverage"], "hard_blockers": v["hard_blockers"],
                "axes": {k: {"score": a.get("score"), "basis": a.get("basis")} for k, a in v["axes"].items()}}
+        if v.get("guardrail_checks"):
+            out["guardrail_checks"] = v["guardrail_checks"]
+        for k in ("growth_state", "growth_state_label", "pseudo_demand_status", "pseudo_demand_summary"):
+            if v.get(k) is not None:
+                out[k] = v[k]
         gate = v.get("gate")
         if gate:
-            out["decision_mode"] = "gates"
+            mode = str(gate.get("mode") or v.get("decision_mode") or "gates")
+            out["decision_mode"] = mode
             out["gate"] = {
+                "mode": mode,
+                "method": gate.get("method") or ("社媒 VOC 前导选品（三重验证）" if mode == "voc" else "六道门风控定档"),
                 "conclusion": gate.get("conclusion"),
                 "reason": gate.get("reason"),
                 "summary": "；".join(f"{g['name']}={g['status']}" for g in gate.get("gates") or []),
-                "gates": [{k: g.get(k) for k in ("index", "name", "status", "value", "threshold", "note")}
+                "gates": [{k: g.get(k) for k in ("index", "name", "status", "value", "threshold", "note", "action")}
                           for g in gate.get("gates") or []],
                 "first_batch": gate.get("first_batch"),
                 "difficulty": gate.get("difficulty"),
                 "profit": gate.get("profit"),
                 "todo": gate.get("todo") or [],
+                "unknown": gate.get("unknown") or [],
             }
             out["score_verdict"] = v.get("score_verdict")
         return out
@@ -2019,14 +2405,7 @@ class SelectionEngine:
         resolved = method_pack_service.resolve(pack_id, merged_params)
         t = resolved["thresholds"]
 
-        # 成本上限随参数或利润线更新
-        price, cost = facts.get("sale_price_usd"), facts.get("purchase_cost_usd")
-        if price and cost and facts.get("freight_usd") is not None:
-            m = float(t.get("margin", {}).get("gross_margin_pass_min", 30)) / 100.0
-            ceiling = price - (facts.get("referral_fee_usd") or 0) - (facts.get("fba_fee_usd") or 0)                 - facts["freight_usd"] - price * m
-            facts["cost_ceiling_usd"] = round(ceiling, 2)
-            facts["ceiling_headroom"] = round(ceiling / cost, 3)
-
+        self._retarget_profit(facts, t)
         outcomes = rules_mod.evaluate(facts, rule_ids=resolved["rule_ids"], t=t)
         axes = scoring.score_axes(outcomes, facts, resolved["weights"])
         evidence_ratio = float(saved["evidence_ratio"]) if saved.get("evidence_ratio") is not None else 0.0
@@ -2034,41 +2413,89 @@ class SelectionEngine:
                                  weights=resolved["weights"], t=t)
 
         gate = None
-        if ((resolved["pack"].get("decision") or {}).get("mode") == "gates"):
+        decision_mode = ((resolved["pack"].get("decision") or {}).get("mode") or "score")
+        if decision_mode == "gates":
             try:
                 gate = gates_mod.from_facts(facts, merged_params, t)
                 verdict = gates_mod.apply_to_verdict(verdict, gate)
+                verdict["decision_mode"] = "gates"
             except Exception as exc:
                 logger.warning("终审重算时六道门失败：%s", exc)
+        elif decision_mode == "voc":
+            try:
+                gate = voc_mod.decide(facts, t)
+                verdict = gates_mod.apply_to_verdict(verdict, gate)
+                verdict["decision_mode"] = "voc"
+            except Exception as exc:
+                logger.warning("终审重算时 VOC 三道门失败：%s", exc)
 
+        if gate:
+            verdict = scoring.review_profit(verdict, facts)
+            gate = verdict.get("gate")
+        prd_doc_now = read_json(d / "prd_sampling.json", default=None)
+        if facts.get("demand_growth_diagnosis") or isinstance(prd_doc_now, dict):
+            diag = dgg.diagnose_demand_and_growth(
+                facts, params=merged_params, prd_doc=prd_doc_now if isinstance(prd_doc_now, dict) else None,
+            )
+            facts["demand_growth_diagnosis"] = diag
+            verdict = scoring.apply_mainchain_guardrails(
+                verdict, facts, prd_doc=prd_doc_now if isinstance(prd_doc_now, dict) else None,
+            )
+            gate = verdict.get("gate")
+            verdict["growth_state"] = diag["growth_state"]
+            verdict["growth_state_label"] = diag["growth_state_label"]
+            verdict["pseudo_demand_status"] = diag["pseudo_demand_status"]
+            verdict["pseudo_demand_summary"] = diag["pseudo_demand_summary"]
         actions = scoring.actions_from(outcomes)
+        prev_verdict_doc = read_json(d / "verdict.json", default={}) or {}
+        shadow_observations = list(prev_verdict_doc.get("shadow_observations") or [])
 
+        if facts.get("economics_status") == "ok" or (saved.get("facts") or {}).get("economics_status") == "ok":
+            write_json(d / "facts.json", dict(saved, facts=facts), indent=1)
         # 保存更新后的结论与规则输出
         write_json(d / "verdict.json", {
             "verdict": verdict,
             "rules": [o.to_dict() for o in outcomes],
             "actions": actions,
             "method_pack": (resolved["pack"] or {}).get("id"),
-            "weights": resolved["weights"]
+            "weights": resolved["weights"],
+            "shadow_observations": shadow_observations,
         }, indent=1)
 
         # 更新报告 Markdown 与 HTML
         report_path = d / "report.md"
         if report_path.exists():
             try:
+                reviewed = _Run(task)
+                reviewed.pack = resolved["pack"]
+                reviewed.run_dir = d
+                reviewed.notes = (read_json(d / "run.json", default={}) or {}).get("notes", [])
+                ledger = d / "evidence.jsonl"
+                if ledger.exists():
+                    reviewed.ledger.items = [json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
+                new_md = self._report(reviewed, facts, outcomes, verdict, actions,
+                                      saved.get("assumptions") or [], (task.results_summary or {}).get("gaps") or [],
+                                      self._fallback_narrative(facts, outcomes, verdict), "fallback")
+                # 终审不重新抓取。保留依赖原始图片、供应商和竞品数据的章节。
                 old_md = report_path.read_text(encoding="utf-8")
-                badge = "🟢" if verdict["verdict"] == "做" else "🟡" if verdict["verdict"] in ("有条件做", "小批量试款") else "🟠" if verdict["verdict"] == "暂缓" else "🔴"
-                metric = f"{verdict['points']} 分" if verdict["points"] is not None else (f"{verdict.get('gate',{}).get('conclusion')}" if verdict.get("gate") else "—")
-                new_header = f"> {badge} **{verdict['verdict']}** ｜ {metric} ｜ 数据覆盖 {verdict['data_coverage']:.0%} ｜ 置信度 {verdict['confidence_level']}（{verdict['confidence']}）"
-                new_md = re.sub(r"> [^\n]+", new_header, old_md, count=1)
-                new_md = re.sub(r"## 核心结论\n\n[^\n]+", f"## 核心结论\n\n{verdict['reason']}", new_md, count=1)
-                if gate and not gate.get("todo"):
-                    new_md = re.sub(r"## 待办事项\n\n(?:- \[[ x\]] [^\n]+\n)+", "## 待办事项\n\n- [x] 所有待办门槛已完成人工复核与确认，六道门终审通过。\n", new_md)
+                for title in ("产品与货源", "图像识别", "同特征竞品筛查（自动）", "工厂配合度七维评分（1688 页面信号初评）"):
+                    section = re.compile(r"^## " + re.escape(title) + r"\n.*?(?=^## |\Z)", re.M | re.S)
+                    previous = section.search(old_md)
+                    if previous:
+                        if section.search(new_md):
+                            new_md = section.sub(lambda _: previous.group(), new_md, count=1)
+                        else:
+                            new_md = new_md.replace("## 五维评分", previous.group() + "## 五维评分", 1)
                 write_text(report_path, new_md)
-                write_text(d / "report.html", report_html.render(new_md))
+                prd_doc = read_json(d / "prd_sampling.json", default=None)
+                write_text(d / "report.html", report_html.render(
+                    new_md,
+                    shadow_observations=shadow_observations or None,
+                    prd_sampling=prd_doc if isinstance(prd_doc, dict) else None,
+                ))
                 task_repository.save_report_markdown(task_id, new_md)
             except Exception as ex:
-                logger.warning("更新报告文本失败：%s", ex)
+                raise ValueError("终审报告生成失败，请检查运行目录") from ex
 
         # 更新 task
         task.verdict = verdict
@@ -2090,7 +2517,8 @@ class SelectionEngine:
                         n_ok += 1
             cov_info = {"ok": n_ok, "total": n_total}
         cov = {"ratio": evidence_ratio, "ok": int(cov_info.get("ok") or 0), "total": int(cov_info.get("total") or 0)}
-        summary = self._summary(dummy_run, facts, outcomes, verdict, actions, [], "ok", cov)
+        summary = self._summary(dummy_run, facts, outcomes, verdict, actions,
+                                (task.results_summary or {}).get("gaps") or [], "disabled", cov)
         task.results_summary = summary
         task_repository.save_task(task)
 
@@ -2111,26 +2539,35 @@ class SelectionEngine:
         facts = dict(saved.get("facts") or {})
         resolved = method_pack_service.resolve(pack_id, task.parameters or {})
         t = resolved["thresholds"]
-        # 成本上限依赖目标毛利率：按新方法论的利润线重算
-        price, cost = facts.get("sale_price_usd"), facts.get("purchase_cost_usd")
-        if price and cost and facts.get("freight_usd") is not None:
-            m = float(t["margin"]["gross_margin_pass_min"]) / 100.0
-            ceiling = price - (facts.get("referral_fee_usd") or 0) - (facts.get("fba_fee_usd") or 0) \
-                - facts["freight_usd"] - price * m
-            facts["cost_ceiling_usd"] = round(ceiling, 2)
-            facts["ceiling_headroom"] = round(ceiling / cost, 3)
+        self._retarget_profit(facts, t)
         outcomes = rules_mod.evaluate(facts, rule_ids=resolved["rule_ids"], t=t)
         axes = scoring.score_axes(outcomes, facts, resolved["weights"])
         saved_ratio = saved.get("evidence_ratio")
         verdict = scoring.decide(facts, outcomes, axes,
                                  evidence_ratio=float(saved_ratio) if saved_ratio is not None else 0.0,
                                  weights=resolved["weights"], t=t)
-        if ((resolved["pack"].get("decision") or {}).get("mode") == "gates"):
+        decision_mode = ((resolved["pack"].get("decision") or {}).get("mode") or "score")
+        if decision_mode == "gates":
             try:
                 verdict = gates_mod.apply_to_verdict(
                     verdict, gates_mod.from_facts(facts, task.parameters or {}, t))
+                verdict["decision_mode"] = "gates"
             except Exception as exc:
                 logger.warning("换方法论重算时六道门失败，按五维评分出结论：%s", exc)
+        elif decision_mode == "voc":
+            try:
+                verdict = gates_mod.apply_to_verdict(
+                    verdict, voc_mod.decide(facts, t))
+                verdict["decision_mode"] = "voc"
+            except Exception as exc:
+                logger.warning("换方法论重算时 VOC 三道门失败，按五维评分出结论：%s", exc)
+        if verdict.get("gate"):
+            verdict = scoring.review_profit(verdict, facts)
+        prd_doc_re = read_json(Path(task.run_dir) / "prd_sampling.json", default=None)
+        if facts.get("demand_growth_diagnosis") or isinstance(prd_doc_re, dict):
+            verdict = scoring.apply_mainchain_guardrails(
+                verdict, facts, prd_doc=prd_doc_re if isinstance(prd_doc_re, dict) else None,
+            )
         brief = self._verdict_brief(verdict)
         brief.update({"pack_id": resolved["pack"]["id"], "pack_name": resolved["pack"]["name"],
                       "weights": resolved["weights"],
@@ -2158,6 +2595,22 @@ class SelectionEngine:
             "data_coverage": verdict["data_coverage"], "evidence": {"ok": cov["ok"], "total": cov["total"]},
             "keyword": facts.get("keyword"), "keyword_zh": facts.get("keyword_zh"),
             "gross_margin_pct": facts.get("gross_margin_pct"),
+            "target_margin_pct": ((facts.get("cost_model") or {}).get("inputs") or {}).get("target_margin_pct"),
+            "economics_status": facts.get("economics_status"), "economics_note": facts.get("economics_note"),
+            "contribution_scope": facts.get("contribution_scope"),
+            "net_profit_after_ad_usd": facts.get("net_profit_after_ad_usd"),
+            "cost_ceiling_usd": facts.get("cost_ceiling_usd"),
+            "pre_ad_ceiling_cny": facts.get("pre_ad_ceiling_cny"),
+            "after_ad_ceiling_cny": facts.get("after_ad_ceiling_cny"),
+            "is_estimated_fba": bool(facts.get("is_estimated_fba")),
+            "is_estimated_shipping": bool(facts.get("is_estimated_shipping")),
+            "is_estimated_logistics": bool(facts.get("is_estimated_logistics")),
+            "growth_state": (facts.get("demand_growth_diagnosis") or {}).get("growth_state"),
+            "growth_state_label": (facts.get("demand_growth_diagnosis") or {}).get("growth_state_label"),
+            "pseudo_demand_status": (facts.get("demand_growth_diagnosis") or {}).get("pseudo_demand_status"),
+            "pseudo_demand_summary": (facts.get("demand_growth_diagnosis") or {}).get("pseudo_demand_summary"),
+            "pain_summary_line": (facts.get("customer_demand_insight") or {}).get("pain_summary_line"),
+            "guardrail_checks": verdict.get("guardrail_checks") or [],
             "net_margin_after_ad_pct": facts.get("net_margin_after_ad_pct"),
             "currency": facts.get("currency"), "sale_price_local": facts.get("sale_price_local"),
             "breakeven_cpc_local": facts.get("breakeven_cpc_local"),

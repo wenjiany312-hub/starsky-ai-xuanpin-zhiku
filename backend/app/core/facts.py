@@ -7,6 +7,9 @@
 2. 每个事实都记下证据编号（evidence_refs），报告里的数字能一路回溯到原始返回。
 3. 算不出来就留空（None），规则会判成 NO_DATA；绝不填默认值冒充真实数据。
 """
+import datetime
+import html
+import json
 import re
 from statistics import median
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -25,6 +28,11 @@ FACT_KEYS = (
     "sale_price_local", "currency", "vat_rate_pct", "vat_amount_usd", "net_sale_local",
     "net_profit_after_ad_usd", "net_margin_after_ad_pct", "breakeven_acos_pct",
     "breakeven_cpc_local", "breakeven_cpc_usd", "target_cpc_local", "cost_model",
+    "economics_estimated", "economics_status", "economics_note", "contribution_scope",
+    "is_estimated_fba", "is_estimated_shipping", "is_estimated_logistics",
+    "three_scenario_economics", "pre_ad_ceiling_cny", "after_ad_ceiling_cny", "first_batch_budget",
+    "customer_demand_insight", "demand_growth_diagnosis",
+    "new_180d_listing_share", "new_180d_sales_share", "new_90d_listing_share", "new_90d_sales_share", "amazon_retail_share",
     "factory_score", "compliance_checklist",
     # 以图识货：模型看图得到的产品描述与关键词，以及 1688 以图搜同款 / 外观专利以图检索的命中
     "image_product_zh", "image_product_en", "image_keyword", "image_keyword_zh",
@@ -948,15 +956,22 @@ def _rows_sellersprite(payload: Any) -> List[Dict[str, Any]]:
         sales = _f(it.get("units"))
         if sales is None:
             sales = _f(it.get("amzUnit"))   # 没有父体月销时退到子体月销
+        seller_type = str(it.get("fulfillment") or it.get("sellerType") or "").strip().upper()
+        seller_name = html.unescape(str(it.get("sellerName") or it.get("seller") or "")).strip()[:60]
+        is_amz = seller_type == "AMZ" or seller_name.lower() in {"amazon", "amazon.com", "amazon retail"}
         rows.append({
             "asin": clean_asin(it.get("asin")),
-            "title": str(it.get("title") or "")[:120],
+            "title": html.unescape(str(it.get("title") or ""))[:120],
             "price": _f(it.get("price")),
             "rating": _f(it.get("rating")),
             "reviews": _f(it.get("ratings")),
             "monthly_orders": sales,
             "listed_age_days": _age_days_ms(it.get("availableDate")),
-            "brand": str(it.get("brand") or "")[:60],
+            "brand": html.unescape(str(it.get("brand") or ""))[:60],
+            "seller_type": seller_type,
+            "seller_name": seller_name,
+            "is_amazon_retail": is_amz,
+            "node_id_path": str(it.get("nodeIdPath") or "").strip(),
         })
     return rows
 
@@ -1073,6 +1088,41 @@ def peer_metrics(rows: List[Dict[str, Any]], low_review_max: int = 30,
     ages = [a for a in (r.get("listed_age_days") for r in rows) if a is not None]
     if ages:
         out["young_listing_share"] = round(sum(1 for a in ages if a <= young_days) / len(ages), 3)
+    # XP-31：零新增调用补算 90/180 天新品数量占比、新品销量占比、独立品牌与自营占比
+    total_sales = sum(orders) if orders else 0.0
+    age_rows = [r for r in rows if _f(r.get("listed_age_days")) is not None]
+    out["new_release_has_age_data"] = bool(age_rows)
+    if age_rows:
+        n_age = len(age_rows)
+        age_total_sales = sum(_f(r.get("monthly_orders")) or 0.0 for r in age_rows)
+        for win_days, prefix in ((90, "new_90d"), (180, "new_180d")):
+            sub = [r for r in age_rows if (_f(r.get("listed_age_days")) or 99999) <= win_days]
+            sub_sales = sum(_f(r.get("monthly_orders")) or 0.0 for r in sub)
+            out[f"{prefix}_count"] = len(sub)
+            out[f"{prefix}_listing_share"] = round(len(sub) / n_age, 4) if n_age else None
+            out[f"{prefix}_sales_total"] = round(sub_sales, 1)
+            out[f"{prefix}_sales_share"] = round(sub_sales / age_total_sales, 4) if age_total_sales > 0 else None
+            brands = {str(r.get("brand") or "").strip().lower() for r in sub if str(r.get("brand") or "").strip()}
+            sellers = {str(r.get("seller") or r.get("seller_name") or "").strip().lower()
+                       for r in sub if str(r.get("seller") or r.get("seller_name") or "").strip()}
+            out[f"{prefix}_unique_brands"] = len(brands)
+            out[f"{prefix}_unique_sellers"] = len(sellers) if sellers else None
+    else:
+        out["new_release_age_missing"] = True
+    amz_brands = {"amazon", "amazon basics", "amazonbasics", "amazon essentials", "amazon commercial", "solimo"}
+    amz_sales = 0.0
+    amz_top_rev = 0.0
+    for r in rows:
+        b = str(r.get("brand") or "").strip().lower()
+        is_amz = bool(r.get("is_amazon_retail")) or b in amz_brands or str(r.get("seller_type") or "").upper() == "AMZ"
+        if is_amz:
+            mo = _f(r.get("monthly_orders")) or 0.0
+            pr = _f(r.get("price")) or 0.0
+            amz_sales += mo
+            amz_top_rev = max(amz_top_rev, round(mo * pr, 2))
+    if total_sales > 0:
+        out["amazon_retail_share"] = round(amz_sales / total_sales, 4)
+        out["amazon_retail_top_revenue_usd"] = round(amz_top_rev, 2) if amz_top_rev > 0 else 0.0
     out["top_competitors_sample"] = [
         {"asin": r.get("asin"), "title": r.get("title"), "price": _f(r.get("price")),
          "rating": _f(r.get("rating")), "reviews": _f(r.get("reviews")),
@@ -1174,22 +1224,34 @@ def build(sources: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
               ("head_monthly_sales", "review_band_difficulty_pct", "low_review_sellers",
                "low_review_avg", "ref_reviews_median", "unsaturation_ratio", "unsaturation_ref_n",
                "peer_count", "peer_avg_monthly", "peer_sample_n", "peer_cliff",
-               "median_reviews", "avg_price_usd", "young_listing_share", "top_competitors_sample"))
+               "median_reviews", "avg_price_usd", "young_listing_share", "top_competitors_sample",
+               "new_180d_listing_share", "new_180d_sales_share", "new_90d_listing_share",
+               "new_90d_sales_share", "amazon_retail_share"))
         if d.get("peer_sample_n"):
             facts["peer_screen_source"] = f"{peer.get('connector') or '?'}（{d['peer_sample_n']} 个样本）"
             refs["peer_screen_source"] = peer.get("eid") or ""
 
 
-    # 非美站搜索样本经常只有 price，没有币种。保留原始样本，但不要用裸数做美元测算。
+    # 非美站搜索样本经常只有 price，没有币种。保留原始本币参考样本，但不要用裸数冒充美元测算。
     market = sources.get("target_market") or "US"
     if market != "US" and "avg_price_usd" in facts:
         price_source = next((s for s in (comp, peer, up) if s.get("eid") == refs.get("avg_price_usd")), {})
         payload = price_source.get("payload")
         currency = payload.get("currency") if isinstance(payload, dict) else None
         if price_source is not up and currency != "USD":
+            orig_ref = refs.pop("avg_price_usd", None)
             price = facts.pop("avg_price_usd")
-            refs.pop("avg_price_usd", None)
-            assumptions.append(f"{market} 站竞品中位价 {price} 未确认美元口径，未自动填入目标售价。请补充单件美元售价")
+            site_cur = {
+                "UK": "GBP", "GB": "GBP", "DE": "EUR", "FR": "EUR", "IT": "EUR", "ES": "EUR",
+                "JP": "JPY", "CA": "CAD", "AU": "AUD", "MX": "MXN",
+            }.get(str(market).upper(), str(currency or "LOCAL"))
+            facts["competitor_price_local_median"] = price
+            facts["competitor_price_currency"] = site_cur
+            if orig_ref:
+                refs["competitor_price_local_median"] = orig_ref
+            assumptions.append(
+                f"{market} 站竞品中位价 {price}（口径参考：{site_cur}）未确认美元口径，未自动填入美元目标售价；请补充目标售价后重算毛利"
+            )
 
     info = sources.get("keyword_info") or {}
     if info.get("payload"):
@@ -1309,3 +1371,521 @@ def missing_groups(sources: Dict[str, Dict[str, Any]]) -> List[Dict[str, str]]:
         if not got:
             out.append({"group": key, "label": label, "error": src.get("error") or "未获取"})
     return out
+
+
+# ---------------- P0-2 增量解析器（长尾词 / 标价历史 / 类目新品分布 / Google Trends） ----------------
+
+def parse_longtail_keywords(payload: Any, connector: str = "", limit: int = 3) -> List[Dict[str, Any]]:
+    """兼容 SIF / 西柚 / Sorftime / 卖家精灵长尾词扩展返回，优先取有搜索量索引的前 limit 个精确长尾词。"""
+    rows: List[Dict[str, Any]] = []
+    for lst in _lists(payload):
+        dicts = [x for x in lst if isinstance(x, dict) and any(
+            x.get(k) for k in ("keyword", "searchTerm", "search_term", "word", "term", "keywords")
+        )]
+        if len(dicts) > len(rows):
+            rows = dicts
+    # SIF 返回会混排 data_status="not_indexed"（search_volume=null）行，排序时让有实测搜索量的排前面
+    indexed: List[Dict[str, Any]] = []
+    unindexed: List[Dict[str, Any]] = []
+    seen = set()
+    for r in rows:
+        kw = str(r.get("keyword") or r.get("searchTerm") or r.get("search_term") or r.get("word") or r.get("term") or "").strip().lower()
+        if not kw or kw in seen:
+            continue
+        seen.add(kw)
+        vol = _first_num(r, ("weeklySearchVolume", "weekly_search_volume", "search_volume", "searches", "monthly_searches", "searchVolume"))
+        tr = _first_num(r, ("trend_pct", "yoy_change", "growth_rate", "searchTrend"))
+        item: Dict[str, Any] = {"keyword": kw, "volume": vol, "trend_pct": tr, "connector": connector}
+        vol90 = _first_num(r, ("search_volume_90d", "searchVolume90d"))
+        if vol90 is not None:
+            item["volume_90d"] = vol90
+        c3 = _first_num(r, ("click_share_top3", "clickShareTop3"))
+        if c3 is not None:
+            item["click_share_top3"] = c3
+        cv3 = _first_num(r, ("conversion_share_top3", "conversionShareTop3"))
+        if cv3 is not None:
+            item["conversion_share_top3"] = cv3
+        cvr = _first_num(r, ("cvr",))
+        if cvr is not None:
+            item["cvr"] = cvr
+        cpc = _first_num(r, ("cpc",))
+        if cpc is not None:
+            item["cpc"] = cpc
+        if r.get("entry_signal"):
+            item["entry_signal"] = str(r["entry_signal"])[:160]
+        if r.get("data_status"):
+            item["data_status"] = str(r["data_status"])
+        if vol is not None and str(r.get("data_status") or "") != "not_indexed":
+            indexed.append(item)
+        else:
+            unindexed.append(item)
+    return (indexed + unindexed)[: max(1, int(limit))]
+
+
+def _extract_time_series_values(series: Any, *, min_val: float = 0.0, max_val: float = 1e9) -> List[float]:
+    """抽取 Keepa / Sellersprite 时间序列（[{timePoint, value}, ...] 或 [[ts, val], ...]），按时间排序。"""
+    if not isinstance(series, list):
+        return []
+    pairs: List[Tuple[float, float]] = []
+    for idx, pt in enumerate(series):
+        ts = float(idx)
+        val = None
+        if isinstance(pt, dict):
+            val = _first_num(pt, ("value", "price", "val", "amount"))
+            t = _first_num(pt, ("timePoint", "time", "timestamp", "date"))
+            if t is not None:
+                ts = t
+        elif isinstance(pt, (list, tuple)) and len(pt) >= 2:
+            t = _f(pt[0])
+            val = _f(pt[1])
+            if t is not None:
+                ts = t
+        if val is not None and min_val <= val <= max_val:
+            pairs.append((ts, val))
+    pairs.sort(key=lambda x: x[0])
+    return [v for _, v in pairs]
+
+
+def parse_price_history(payload: Any, connector: str = "") -> Dict[str, Any]:
+    """解析卖家精灵 keepa_info / Sorftime product_trend / 西柚 get_asin_info_trends 的标价历史与促销波动。"""
+    prices: List[float] = []
+    coupons: List[float] = []
+    list_prices: List[float] = []
+    deal_points = 0
+
+    # 1) 优先识别卖家精灵 Keepa 嵌套时间序列（data.buyBox / data.price / data.priceList / data.dealPrice / data.coupon）
+    body = payload.get("data") if isinstance(payload, dict) and isinstance(payload.get("data"), dict) else payload
+    if isinstance(body, dict):
+        for key in ("buyBox", "price", "buyBoxPrice", "amazonPrice", "new"):
+            if isinstance(body.get(key), list) and body.get(key):
+                vals = _extract_time_series_values(body[key], min_val=0.5, max_val=5000.0)
+                if vals:
+                    prices = vals
+                    break
+        if isinstance(body.get("priceList"), list):
+            list_prices = _extract_time_series_values(body["priceList"], min_val=0.5, max_val=5000.0)
+        if isinstance(body.get("dealPrice"), list):
+            deal_points = len(_extract_time_series_values(body["dealPrice"], min_val=0.5, max_val=5000.0))
+        for ckey in ("coupon", "couponHistory", "coupons"):
+            if isinstance(body.get(ckey), list) and body.get(ckey):
+                coupons = _extract_time_series_values(body[ckey], min_val=0.0, max_val=90.0)
+                if coupons:
+                    break
+
+    # 2) 回落：兼容 Sorftime product_trend / 西柚 get_asin_info_trends 及扁平点列表
+    if not prices:
+        for d in _dicts(payload):
+            p = _first_num(d, ("price", "buyBoxPrice", "amazonPrice", "avgPrice", "sale_price", "listingPrice"))
+            if p is not None and 0.5 <= p <= 5000:
+                prices.append(p)
+            c = _first_num(d, ("coupon", "coupon_pct", "couponDiscount", "discount_pct", "promo_pct"))
+            if c is not None and 0 <= c <= 90:
+                coupons.append(c)
+
+    if not prices:
+        return {"ok": False, "connector": connector, "price_history_stable": None, "points": 0}
+    med = round(median(prices), 2)
+    pmin, pmax = round(min(prices), 2), round(max(prices), 2)
+    drop_pct = round((pmax - pmin) / pmax * 100, 1) if pmax > 0 else 0.0
+    max_coupon = round(max(coupons), 1) if coupons else 0.0
+    # 标价长期振幅 > 35% 或高频大额券 >= 25% 视为促销驱动/价格不稳
+    stable = drop_pct <= 35.0 and max_coupon < 25.0
+    out: Dict[str, Any] = {
+        "ok": True,
+        "connector": connector,
+        "points": len(prices),
+        "median_price": med,
+        "min_price": pmin,
+        "max_price": pmax,
+        "price_drop_pct": drop_pct,
+        "coupon_pct": max_coupon,
+        "deal_points": deal_points,
+        "price_history_stable": stable,
+    }
+    if list_prices:
+        out["list_price_median"] = round(median(list_prices), 2)
+    return out
+
+
+def parse_category_new_releases(payload: Any, connector: str = "") -> Dict[str, Any]:
+    """解析卖家精灵 market_listing_date_distribution（按上架周期分组）为新品数量/销量双份额结构。"""
+    rows = deep_get(payload, "data", "list", default=None) if isinstance(payload, dict) else payload
+    if not isinstance(rows, list) or not rows:
+        return {"ok": False, "connector": connector}
+    buckets = [r for r in rows if isinstance(r, dict) and (r.get("label") or r.get("shelfTime"))]
+    if not buckets:
+        return {"ok": False, "connector": connector}
+
+    total_products = 0
+    total_units = 0.0
+    n90_cnt, n90_units, n90_ratio = 0, 0.0, 0.0
+    n180_cnt, n180_units, n180_ratio = 0, 0.0, 0.0
+    has_ratio = False
+
+    def _bucket_months(label: str) -> Optional[int]:
+        s = label.strip().lower()
+        if any(tok in s for tok in ("1个月", "1 month", "30天", "30 day")):
+            return 1
+        if any(tok in s for tok in ("3个月", "3 month", "90天", "90 day")):
+            return 3
+        if any(tok in s for tok in ("半年", "6个月", "6 month", "180天", "180 day")):
+            return 6
+        if "1年半" in s or "18个月" in s:
+            return 18
+        if "1年" in s or "12个月" in s or "1 year" in s:
+            return 12
+        return None
+
+    for b in buckets:
+        label = str(b.get("label") or b.get("shelfTime") or "")
+        prods = int(_first_num(b, ("products", "count", "asins_count")) or len(b.get("asins") or []) or 0)
+        units = float(_first_num(b, ("units", "sales", "monthly_orders")) or 0.0)
+        ratio = _first_num(b, ("unitsRatio", "salesRatio", "sales_share"))
+        if ratio is not None:
+            has_ratio = True
+        total_products += prods
+        total_units += units
+        months = _bucket_months(label)
+        if months is not None and months <= 3:
+            n90_cnt += prods
+            n90_units += units
+            if ratio is not None:
+                n90_ratio += ratio
+        if months is not None and months <= 6:
+            n180_cnt += prods
+            n180_units += units
+            if ratio is not None:
+                n180_ratio += ratio
+
+    if total_products <= 0:
+        return {"ok": False, "connector": connector}
+    s90 = round(n90_ratio, 4) if has_ratio else (round(n90_units / total_units, 4) if total_units > 0 else None)
+    s180 = round(n180_ratio, 4) if has_ratio else (round(n180_units / total_units, 4) if total_units > 0 else None)
+    return {
+        "ok": True,
+        "connector": connector,
+        "total_listings": total_products,
+        "total_monthly_sales": round(total_units, 1),
+        "new_90d_count": n90_cnt,
+        "new_90d_listing_share": round(n90_cnt / total_products, 4),
+        "new_90d_total_monthly_sales": round(n90_units, 1),
+        "new_90d_sales_share": s90,
+        "new_180d_count": n180_cnt,
+        "new_180d_listing_share": round(n180_cnt / total_products, 4),
+        "new_180d_total_monthly_sales": round(n180_units, 1),
+        "new_180d_sales_share": s180,
+        "has_listed_age_days": True,
+        "denominator_name": f"{connector or 'sellersprite'} 类目上架时间分布（Top{total_products}）",
+    }
+
+
+def _parse_trend_date(dt: Any) -> Tuple[Optional[float], Optional[int]]:
+    """把 ISO 日期串或毫秒/秒级 Unix 时间戳统一转为 (sort_ts, calendar_year)。"""
+    if dt is None or isinstance(dt, bool):
+        return None, None
+    if isinstance(dt, (int, float)) or (isinstance(dt, str) and dt.strip().isdigit() and len(dt.strip()) >= 9):
+        try:
+            num = float(dt)
+            sec = num / 1000.0 if num > 1e11 else num
+            d = datetime.datetime.fromtimestamp(sec, tz=datetime.timezone.utc)
+            return sec, d.year
+        except (ValueError, OSError, OverflowError):
+            return None, None
+    s = str(dt).strip()
+    m = re.match(r"^(\d{4})(?:[-/](\d{1,2})(?:[-/](\d{1,2}))?)?", s)
+    if m:
+        yr = int(m.group(1))
+        mo = int(m.group(2) or 1)
+        dy = int(m.group(3) or 1)
+        try:
+            ts = datetime.datetime(yr, max(1, min(12, mo)), max(1, min(28, dy)), tzinfo=datetime.timezone.utc).timestamp()
+            return ts, yr
+        except ValueError:
+            return None, yr
+    return None, None
+
+
+def parse_google_trend(payload: Any) -> Dict[str, Any]:
+    """解析卖家精灵 google_trend 返回（支持毫秒时间戳与 ISO 日期），抽出覆盖年数与方向。"""
+    pts: List[Tuple[float, int, float]] = []
+    for idx, d in enumerate(_dicts(payload)):
+        v = _first_num(d, ("value", "interest", "score", "index", "trend"))
+        dt = d.get("date") if d.get("date") is not None else (
+            d.get("time") if d.get("time") is not None else (d.get("week") or d.get("month"))
+        )
+        if v is not None and dt is not None:
+            ts, yr = _parse_trend_date(dt)
+            if yr is not None:
+                pts.append((ts if ts is not None else float(idx), yr, v))
+    if len(pts) < 4:
+        return {"ok": False, "direction": None, "years_covered": 0, "points": len(pts)}
+    pts.sort(key=lambda x: x[0])
+    vals = [x[2] for x in pts]
+    years = sorted({x[1] for x in pts})
+    mid = len(vals) // 2
+    a = sum(vals[:mid]) / max(mid, 1)
+    b = sum(vals[mid:]) / max(len(vals) - mid, 1)
+    pct = round((b - a) / a * 100, 1) if a > 0 else 0.0
+    direction = "up" if pct >= 8.0 else ("down" if pct <= -8.0 else "flat")
+    return {
+        "ok": True,
+        "points": len(vals),
+        "years_covered": max(1, len(years)),
+        "year_range": f"{years[0]}-{years[-1]}" if len(years) >= 2 else str(years[0]),
+        "change_pct": pct,
+        "direction": direction,
+    }
+
+
+# ---------------- P0-1 逆向找品解析器（主品评论 / 关联曝光 / 变体 / 详情规格） ----------------
+
+def parse_asin_reviews(
+    payload: Any,
+    connector: str = "",
+    max_items: int = 30,
+    fallback_asin: str = "",
+) -> List[Dict[str, Any]]:
+    """统一解析 Sorftime / 西柚 / 卖家精灵 的 ASIN 评论列表，重点提取 1–3 星差评原文。"""
+    rows: List[Dict[str, Any]] = []
+    for lst in _lists(payload):
+        dicts = [x for x in lst if isinstance(x, dict) and any(
+            x.get(k) for k in ("content", "body", "review_content", "text", "title", "reviewText")
+        )]
+        if len(dicts) > len(rows):
+            rows = dicts
+    anchor = clean_asin(fallback_asin)
+    out: List[Dict[str, Any]] = []
+    for r in rows[: max_items * 2]:
+        text = " ".join(str(r.get(k) or "").strip() for k in ("title", "content", "body", "review_content", "text", "reviewText") if r.get(k)).strip()
+        if not text:
+            continue
+        rating = _first_num(r, ("rating", "stars", "star", "score", "star_rating"))
+        v_asin = clean_asin(r.get("asin") or r.get("variant_asin"))
+        out.append({
+            "asin": v_asin or anchor,
+            "anchor_asin": anchor or v_asin,
+            "variant_asin": v_asin,
+            "variant_attribute": str(r.get("variant_attribute") or "")[:120],
+            "rating": rating,
+            "text": text[:400],
+            "date": str(r.get("date") or r.get("review_date") or "")[:20],
+            "is_vp": r.get("is_vp"),
+            "helpful": int(_first_num(r, ("helpful",)) or 0),
+            "connector": connector,
+        })
+        if len(out) >= max_items:
+            break
+    return out
+
+
+def parse_related_exposure(payload: Any, connector: str = "", max_items: int = 20) -> List[Dict[str, Any]]:
+    """统一解析 Sorftime related_product_exposure / 卖家精灵 asin_competitor 的同购/关联商品列表。
+
+    Sorftime 返回按查询主品的子变体分组，真正的关联宿主 ASIN 位于每条记录的 `organic` / `ad` 数组内的 `host_asin` 字段。
+    """
+    rows: List[Dict[str, Any]] = []
+    for lst in _lists(payload):
+        dicts = [x for x in lst if isinstance(x, dict) and (x.get("asin") or x.get("related_asin") or x.get("title") or x.get("host_asin"))]
+        if len(dicts) > len(rows):
+            rows = dicts
+
+    # 1) 检测 Sorftime 关联曝光结构（元素包含 organic / ad 数组且内含 host_asin）
+    has_nested_host = any(
+        isinstance(r.get("organic"), list) or isinstance(r.get("ad"), list)
+        for r in rows
+    )
+    if has_nested_host:
+        self_asins = {clean_asin(r.get("asin")) for r in rows if clean_asin(r.get("asin"))}
+        agg: Dict[str, Dict[str, Any]] = {}
+        for r in rows:
+            for etype in ("organic", "ad"):
+                entries = r.get(etype)
+                if not isinstance(entries, list):
+                    continue
+                for e in entries:
+                    if not isinstance(e, dict):
+                        continue
+                    hasin = clean_asin(e.get("host_asin") or e.get("asin"))
+                    if not hasin or hasin in self_asins:
+                        continue
+                    rec = agg.setdefault(hasin, {
+                        "asin": hasin,
+                        "title": str(e.get("title") or "").strip()[:160],
+                        "price": _first_num(e, ("price", "sale_price")),
+                        "brand": str(e.get("brand") or "")[:60],
+                        "exposure_types": set(),
+                        "page_positions": set(),
+                        "exposure_hits": 0,
+                        "connector": connector or "sorftime",
+                    })
+                    rec["exposure_types"].add(etype)
+                    if e.get("page_position"):
+                        rec["page_positions"].add(str(e["page_position"]))
+                    rec["exposure_hits"] += 1
+        ordered = sorted(
+            agg.values(),
+            key=lambda x: ("organic" not in x["exposure_types"], -x["exposure_hits"], x["asin"]),
+        )
+        out_nested: List[Dict[str, Any]] = []
+        for rec in ordered[:max_items]:
+            out_nested.append({
+                "asin": rec["asin"],
+                "title": rec["title"] or f"关联宿主 ASIN {rec['asin']}",
+                "price": rec["price"],
+                "brand": rec["brand"],
+                "exposure_types": sorted(rec["exposure_types"]),
+                "page_positions": sorted(rec["page_positions"]),
+                "exposure_hits": rec["exposure_hits"],
+                "connector": rec["connector"],
+            })
+        if out_nested:
+            return out_nested
+
+    # 2) 通用扁平关联列表（卖家精灵 asin_competitor / 兼容 fixture）
+    out: List[Dict[str, Any]] = []
+    seen = set()
+    for r in rows:
+        asin = clean_asin(r.get("asin") or r.get("related_asin") or r.get("product_asin") or r.get("host_asin"))
+        title = html.unescape(str(r.get("title") or r.get("product_name") or r.get("name") or "")).strip()
+        key = asin or title.lower()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        out.append({
+            "asin": asin,
+            "title": title[:160],
+            "price": _first_num(r, ("price", "sale_price")),
+            "brand": html.unescape(str(r.get("brand") or ""))[:60],
+            "connector": connector,
+        })
+        if len(out) >= max_items:
+            break
+    return out
+
+
+def _parse_kv_property(prop: Any) -> Dict[str, str]:
+    """解析 Sorftime 变体/属性串，支持 'Key:Val,Key2:Val2'、'K=V;K2=V2' 及 JSON 字符串交替数组。"""
+    out: Dict[str, str] = {}
+    if not prop:
+        return out
+    if isinstance(prop, dict):
+        return {str(k).strip(): html.unescape(str(v)).strip() for k, v in prop.items() if k and v is not None}
+    raw = prop
+    if isinstance(raw, str):
+        s = raw.strip()
+        if s.startswith("[") and s.endswith("]"):
+            try:
+                raw = json.loads(s)
+            except ValueError:
+                raw = s
+    if isinstance(raw, list):
+        # 支持交替键值数组 ["Brand","X","Size","7 oz"] 或 ["Brand:X", ...]
+        if len(raw) >= 2 and all(isinstance(x, str) for x in raw) and not any(":" in x for x in raw[:4]):
+            for i in range(0, len(raw) - 1, 2):
+                k = html.unescape(str(raw[i])).strip()
+                v = html.unescape(str(raw[i + 1])).strip()
+                if k and v:
+                    out[k] = v
+            return out
+        for entry in raw:
+            if isinstance(entry, str):
+                m = re.match(r"^\s*([^:=]+?)\s*[:=]\s*(.+?)\s*$", entry)
+                if m:
+                    out[html.unescape(m.group(1)).strip()] = html.unescape(m.group(2)).strip()
+        return out
+    if isinstance(raw, str):
+        # 逗号或分号分隔的 "Flavor Name:Chicken,Set name:7 Ounce,Size:7 Ounce (Pack of 1)"
+        for seg in re.split(r"\s*[,;｜|]\s*", raw):
+            m = re.match(r"^\s*([^:=]+?)\s*[:=]\s*(.+?)\s*$", seg)
+            if m:
+                out[html.unescape(m.group(1)).strip()] = html.unescape(m.group(2)).strip()
+    return out
+
+
+def parse_asin_variations(payload: Any, connector: str = "", max_items: int = 30) -> List[Dict[str, Any]]:
+    """解析 Sorftime / 西柚 的 ASIN 变体明细（规格、尺寸、销量/价格）。"""
+    rows: List[Dict[str, Any]] = []
+    for lst in _lists(payload):
+        dicts = [x for x in lst if isinstance(x, dict) and (
+            x.get("asin") or x.get("size") or x.get("color") or x.get("attributes") or x.get("property")
+        )]
+        if len(dicts) > len(rows):
+            rows = dicts
+    out: List[Dict[str, Any]] = []
+    for r in rows[:max_items]:
+        attrs = _parse_kv_property(r.get("property") or r.get("attributes"))
+        attrs_low = {k.lower(): v for k, v in attrs.items()}
+        size = str(
+            r.get("size") or deep_get(r, "attributes.size", default="")
+            or attrs_low.get("size") or attrs_low.get("set name") or attrs_low.get("capacity") or ""
+        ).strip()
+        color = str(
+            r.get("color") or deep_get(r, "attributes.color", default="")
+            or attrs_low.get("color") or attrs_low.get("color name")
+            or attrs_low.get("flavor name") or attrs_low.get("flavor") or attrs_low.get("style") or ""
+        ).strip()
+        sales = _first_num(r, ("monthly_sales", "monthly_orders", "units", "sales_30d", "sales_volume"))
+        if sales is not None and sales < 0:
+            sales = None  # Sorftime 用 -1 表示近 15 天未抓到销量，不能当负销量
+        out.append({
+            "asin": clean_asin(r.get("asin")),
+            "title": html.unescape(str(r.get("title") or ""))[:140],
+            "size": size,
+            "color": color,
+            "property": str(r.get("property") or "")[:200],
+            "attributes": attrs,
+            "price": _first_num(r, ("price",)),
+            "monthly_orders": sales,
+            "sales_amount_date": str(r.get("sales_amount_date") or ""),
+            "connector": connector,
+        })
+    return out
+
+
+def parse_asin_content(payload: Any, connector: str = "") -> Dict[str, Any]:
+    """解析 Sorftime product_content / 卖家精灵 asin_detail 的标题、五点与产品/包装规格。"""
+    row = deep_get(payload, "data.0", "data", "list.0", default=payload)
+    if not isinstance(row, dict):
+        return {"ok": False, "connector": connector}
+
+    # 合并 Sorftime 的 property 与 product_info 交替键值数组
+    attrs: Dict[str, str] = {}
+    attrs.update(_parse_kv_property(row.get("property")))
+    attrs.update(_parse_kv_property(row.get("product_info")))
+    attrs_low = {k.lower(): v for k, v in attrs.items()}
+
+    bullets = row.get("bullets") or row.get("bullet_points") or row.get("feature_bullets") or row.get("features") or []
+    if isinstance(bullets, str):
+        bullets = [ln.strip() for ln in re.split(r"<br\s*/?>|\n+", bullets, flags=re.I) if ln.strip()]
+    if not bullets and isinstance(row.get("description"), str) and row.get("description").strip():
+        parts = re.split(r"<br\s*/?>|\n+", row["description"], flags=re.I)
+        bullets = [html.unescape(re.sub(r"<[^>]+>", " ", p)).strip() for p in parts if p.strip()]
+    bullets = [html.unescape(str(b)).strip()[:300] for b in bullets[:8] if str(b).strip()]
+
+    brand = str(
+        row.get("brand") or attrs_low.get("brand name") or attrs_low.get("brand") or attrs_low.get("manufacturer") or ""
+    ).strip()
+    brand = html.unescape(brand).replace("；", ";")[:80]
+
+    labeled_dims = str(
+        row.get("dimensions") or row.get("product_dimensions")
+        or deep_get(row, "size.product", "size.package", default="")
+        or attrs_low.get("product dimensions") or attrs_low.get("item dimensions lxwxh")
+        or attrs_low.get("package dimensions") or ""
+    ).strip()
+    weight = str(
+        row.get("weight") or deep_get(row, "weight.product", "weight.package", default="")
+        or attrs_low.get("item weight") or attrs_low.get("package weight") or ""
+    ).strip()
+    return {
+        "ok": True,
+        "connector": connector,
+        "asin": clean_asin(row.get("asin")),
+        "title": html.unescape(str(row.get("title") or attrs_low.get("item type name") or ""))[:240],
+        "brand": brand,
+        "bullets": bullets,
+        "labeled_dimensions": labeled_dims,
+        "weight": weight,
+        "attributes": attrs,
+        "save_label": str(row.get("save_label") or "")[:120],
+    }

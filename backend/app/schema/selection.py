@@ -133,6 +133,10 @@ class StarskyExportRequest(BaseModel):
         None, description="广告前目标毛利，0–1 或 0–100；留空用 0.40")
     initial_budget: Optional[float] = Field(None, description="首批预算（可选）")
     budget_currency: str = Field("CNY", description="首批预算币种")
+    include_prd_sampling: bool = Field(
+        True,
+        description="当运行目录存在 prd_sampling.json 时，是否平级增量导出 03_微创新PRD与打样规格 及合规黑名单（绝不修改 02_方向初筛.yaml）",
+    )
 
 
 class StarskyExportResponse(BaseModel):

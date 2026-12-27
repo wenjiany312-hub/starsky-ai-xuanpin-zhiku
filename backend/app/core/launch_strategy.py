@@ -47,6 +47,7 @@ def build_strategy(facts: Optional[Dict[str, Any]] = None, verdict: Optional[Dic
     verdict = verdict or {}
     cm = cost_model if isinstance(cost_model, dict) else (facts.get("cost_model") or {})
     sm = cm.get("summary") if isinstance(cm.get("summary"), dict) else {}
+    scope = sm.get("contribution_scope", "广告后")
     sym = cm.get("symbol") or "$"
     currency = cm.get("currency") or facts.get("currency") or "USD"
 
@@ -73,7 +74,7 @@ def build_strategy(facts: Optional[Dict[str, Any]] = None, verdict: Optional[Dic
     guardrails: Dict[str, Any] = {
         "currency": currency, "symbol": sym, "breakeven_cpc_local": breakeven_cpc,
         "target_cpc_local": target_cpc, "breakeven_acos_pct": breakeven_acos,
-        "pre_ad_margin_pct": pre_margin, "net_margin_after_ad_pct": net_margin,
+        "contribution_scope": scope, "pre_ad_margin_pct": pre_margin, "net_margin_after_ad_pct": net_margin,
         "bid_ceiling_local": None, "acos_target_pct": None,
     }
     if breakeven_cpc is None:
@@ -140,7 +141,7 @@ def build_strategy(facts: Optional[Dict[str, Any]] = None, verdict: Optional[Dic
     if natural_share is not None and natural_share < 0.35:
         listing_actions.append(f"头部自然流量占比仅 {natural_share:.0%}：广告依赖度高，日预算必须按保本 CPC 倒推")
     if net_margin is not None and net_margin < 10:
-        listing_actions.append(f"广告后净利率仅 {net_margin:g}%：先提价/换供应商/降头程把利润垫厚，再放量")
+        listing_actions.append(f"{scope}贡献率仅 {net_margin:g}%，放量前复核广告效率和成本")
     if not listing_actions:
         listing_actions.append("主图首屏突出 1 个可感知改良点；标题前 80 字符放核心词与场景词，五点只写有证据的卖点")
 
@@ -149,7 +150,7 @@ def build_strategy(facts: Optional[Dict[str, Any]] = None, verdict: Optional[Dic
         "单词累计 ≥20 次点击 0 单：暂停该词，检查相关性、价格与主图",
         "连续 7 天实际 ACoS > 保本 ACoS：先降价 20% 或暂停，修转化后再开",
         "实际 CPC 连续 3 天 > 保本 CPC：降 bid 或换更长的长尾词",
-        "广告后单件净利 < 0：暂停亏损活动，回「精细算价」重算成本与售价",
+        "广告单贡献 < 0：复核转化与出价，回「精细算价」重算成本与售价",
         "30 天自然单占比无提升且广告持续亏损：重新评估选品结论，不追加首批库存",
     ]
     if first_batch:
@@ -177,7 +178,7 @@ def build_strategy(facts: Optional[Dict[str, Any]] = None, verdict: Optional[Dic
     if breakeven_acos is not None:
         inputs_used.append(f"保本 ACoS {_fmt(breakeven_acos)}%")
     if net_margin is not None:
-        inputs_used.append(f"广告后净利率 {_fmt(net_margin)}%")
+        inputs_used.append(f"{scope}贡献率 {_fmt(net_margin)}%")
     if median_reviews is not None:
         inputs_used.append(f"头部评论中位 {int(median_reviews)}")
     if young_share is not None:
@@ -220,7 +221,7 @@ def to_markdown(strategy: Optional[Dict[str, Any]]) -> List[str]:
           f"- 保本 CPC：{sym}{_fmt(g.get('breakeven_cpc_local'))} ｜ 目标 CPC：{sym}{_fmt(g.get('target_cpc_local'))} ｜ "
           f"起始出价上限：{sym}{_fmt(g.get('bid_ceiling_local'))}",
           f"- 保本 ACoS：{_fmt(g.get('breakeven_acos_pct'))}% ｜ 目标 ACoS（保本 × 60%）：{_fmt(g.get('acos_target_pct'))}% ｜ "
-          f"广告前毛利率 {_fmt(g.get('pre_ad_margin_pct'))}% ｜ 广告后净利率 {_fmt(g.get('net_margin_after_ad_pct'))}%", ""]
+          f"广告前毛利率 {_fmt(g.get('pre_ad_margin_pct'))}% ｜ {g.get('contribution_scope', '广告后')}贡献率 {_fmt(g.get('net_margin_after_ad_pct'))}%", ""]
     L += ["| 阶段 | 周期 | 目标 | 预算 / 加价规则 | 出价与 ACoS 规则 | 关键词结构 | 检查点 |",
           "|---|---|---|---|---|---|---|"]
     for st in strategy.get("stages") or []:

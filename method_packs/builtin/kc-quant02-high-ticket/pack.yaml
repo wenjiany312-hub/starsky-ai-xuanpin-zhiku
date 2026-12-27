@@ -1,19 +1,49 @@
 id: kc-quant02-high-ticket
 name: 高客单蓝海 · 单位经济倒逼（KC-QUANT-02）
-version: "1.0"
-author: 智库 KC-QUANT-02
+version: '1.0'
+author: AI 选品智库工程团队
 type: declarative
-description: 主力价 ≥$49.99、周搜索 5000–20000、前 5 点击份额 <50%，并用“双 20%”成本铁律在最前端倒逼立项。
-tags: [高客单, 蓝海, 财务倒逼, 双20%]
-weights: {market_capacity: 0.20, competition: 0.25, trend: 0.15, differentiation: 0.10, margin_barrier: 0.30}
+description: 面向高客单细分类目（主力价 ≥$49.99、周搜 5000–20000、头部点击集中度 <50%），基于标准亚马逊单位经济公式在立项前端反推采购与 FBA 成本上限。
+tags:
+- 高客单
+- 蓝海
+- 财务倒逼
+- 双20%
+weights:
+  market_capacity: 0.2
+  competition: 0.25
+  trend: 0.15
+  differentiation: 0.1
+  margin_barrier: 0.3
 thresholds:
-  price: {avg_price_pass_min: 49.99, avg_price_warn_min: 35.0, avg_price_warn_max: 400.0}
-  demand: {min_weekly_search_volume: 5000, warn_weekly_search_volume: 2500}
-  competition: {top3_click_share_pass_max: 0.40, top3_click_share_warn_max: 0.50}
-  margin: {gross_margin_pass_min: 45.0, gross_margin_warn_min: 38.0, gross_margin_fatal_below: 25.0}
-  unit: {landed_ratio_pass_max: 0.20, landed_ratio_warn_max: 0.22, fba_ratio_pass_max: 0.20, fba_ratio_warn_max: 0.22}
-knowledge_cards: [KC-QUANT-02, KC-QUANT-01]
-lens: |
-  用 KC-QUANT-02 视角解读：低客单（<$15）直接判为不适合本方法。按成本结构倒逼拆解：佣金 15% + 广告准备金 15% + 仓储退货 5% + 目标净利 25%，
-  剩余硬成本 ≤40%，其中（采购+头程）≤20%、FBA ≤20%，任一超标必须写出压降路径，压不下来即废弃立项。
-  毛利口径：本系统毛利未扣广告与退货，因此这里要求 ≥45% 才对应净利 25%。
+  price:
+    avg_price_pass_min: 49.99
+    avg_price_warn_min: 35.0
+    avg_price_warn_max: 400.0
+  demand:
+    min_weekly_search_volume: 5000
+    warn_weekly_search_volume: 2500
+  competition:
+    top3_click_share_pass_max: 0.4
+    top3_click_share_warn_max: 0.5
+  margin:
+    gross_margin_pass_min: 45.0
+    gross_margin_warn_min: 38.0
+    gross_margin_fatal_below: 25.0
+  unit:
+    landed_ratio_pass_max: 0.2
+    landed_ratio_warn_max: 0.22
+    fba_ratio_pass_max: 0.2
+    fba_ratio_warn_max: 0.22
+knowledge_cards:
+- KC-QUANT-02
+- KC-QUANT-01
+lens: '按高客单单位经济（Unit Economics）倒逼模型解读：低客单（<$15）不适用本方案。按标准平台费率结构核算：平台佣金约 15% + 广告预算预留 15% + 仓储与退货损耗 5% + 目标净利率 25%，
+
+  则留给采购头程与尾程配送的硬成本上限为 40%（建议采购+头程 ≤20%、FBA 配送费 ≤20%）；任一项超标须给出降本、减重或压缩包装路径，无法达标则否决立项。
+
+  口径说明：系统默认毛利展示未扣广告与退货，因此此处需广告前毛利率 ≥45% 方可支撑约 25% 净利率目标。
+
+  '
+rights_review_status: public_commerce_heuristic
+attribution_note: 基于亚马逊公开佣金/FBA 费率结构与通用单位经济倒逼公式构建，配套知识卡 KC-QUANT-02 与手册 PB-07。

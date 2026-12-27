@@ -18,6 +18,7 @@ from app.core.radar_catalog import (
     FX_TO_USD_HINT,
     SUPPORTED_SITES,
     calc_cost_tier,
+    classify_radar_signal_tag,
     get_site_catalog,
     is_clean_product_signal,
     make_signal_id,
@@ -229,12 +230,36 @@ class RadarService:
     def _site_dir(self, site: str) -> Path:
         return RADAR_DIR / normalize_site(site)
 
+    def _attach_verifications(self, code: str, snap: Dict[str, Any]) -> Dict[str, Any]:
+        """向后兼容地把本地已存在的证伪记录与轻量传播/意图标签左连接到快照卡片，不改写旧文件。"""
+        from app.service.hotspot_verify_service import hotspot_verify_service
+        by_sig = hotspot_verify_service.latest_by_signal(code)
+        out = dict(snap)
+        for bucket in ("aba_keywords", "product_signals", "mcp_items"):
+            rows = []
+            for raw in (snap.get(bucket) or []):
+                if not isinstance(raw, dict):
+                    continue
+                item = dict(raw)
+                if not item.get("signal_tag"):
+                    item["signal_tag"] = classify_radar_signal_tag(
+                        f"{item.get('title_zh') or ''} {item.get('summary') or ''}",
+                        platform_id=str(item.get("platform_id") or ""),
+                        track=str(item.get("track") or "free_skill"),
+                    )
+                ver = by_sig.get(str(item.get("id") or ""))
+                if ver:
+                    item["verification"] = ver
+                rows.append(item)
+            out[bucket] = rows
+        return out
+
     def get_latest(self, site: str = "US") -> Dict[str, Any]:
         code = normalize_site(site)
         p = self._site_dir(code) / "latest.json"
         snap = read_json(p, default=None)
         if isinstance(snap, dict) and snap.get("site") == code:
-            return snap
+            return self._attach_verifications(code, snap)
         return {
             "snapshot_id": None,
             "site": code,

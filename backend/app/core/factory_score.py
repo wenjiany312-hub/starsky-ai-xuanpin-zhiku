@@ -221,13 +221,45 @@ def score_offer(offer: Dict[str, Any], median_price: Optional[float] = None,
 
     overall = round(sum(d["score"] for d in dims.values()) / len(dims), 2)
     grade = "优先洽谈" if overall >= 4.2 else "可备选/需确认" if overall >= 3.4 else "谨慎/压价试样"
+    checklist = build_confirmation_checklist(
+        supplier_name=str(offer.get("supplier") or offer.get("company") or offer.get("title") or "该工厂")[:40],
+        dims=dims,
+    )
     return {
         "overall": overall,
         "grade": grade,
+        # P0-3-6（XP-49）缺证护栏：页面信号初评阶段缺少 5 项硬证，严禁产出正式综合总分
+        "scores_complete": False,
+        "composite_score": None,
+        "confirmation_checklist": checklist,
         "dimensions": [{"key": k, "name": name, **dims[k]} for k, name in DIMENSIONS],
         "needs_confirmation": sum(1 for d in dims.values() if d.get("needs_confirmation")),
-        "source_note": "页面信号初评，待厂家确认；未经审厂/打样不构成履约承诺",
+        "source_note": "页面信号初评，待厂家确认；未经营业执照/目标SKU含税阶梯报价/寄样质检/交期/权属核实前，不计正式综合分",
     }
+
+
+def build_confirmation_checklist(
+    *,
+    supplier_name: str = "该工厂",
+    dims: Optional[Dict[str, Dict[str, Any]]] = None,
+    proofs: Optional[Dict[str, bool]] = None,
+) -> List[str]:
+    """生成标准化厂家确认清单（XP-49：营业执照、目标 SKU 含税阶梯报价、寄样质检、交期、图片/专利权属）。"""
+    p = proofs if isinstance(proofs, dict) else {}
+    required = [
+        ("business_license", f"向「{supplier_name}」索取营业执照与源头工厂资质（区分贸易商/代工厂）"),
+        ("target_sku_tax_quote", f"向「{supplier_name}」索取目标 SKU 含税阶梯报价（100/300/500/1000 件分档，禁用页面串价）"),
+        ("sample_qc", f"向「{supplier_name}」确认寄样费用、打样周期并安排收样质检"),
+        ("lead_time_confirmed", f"向「{supplier_name}」书面确认旺季/常季大货交期与产能排期"),
+        ("ip_image_ownership", f"向「{supplier_name}」确认公/私模权属、是否已申请专利及页面图片是否允许授权使用"),
+    ]
+    items = [msg for key, msg in required if not p.get(key)]
+    if isinstance(dims, dict):
+        if dims.get("custom", {}).get("needs_confirmation"):
+            items.append(f"确认「{supplier_name}」是否支持微改款/丝印/定制彩盒及对应 MOQ")
+        if dims.get("crossborder", {}).get("needs_confirmation"):
+            items.append(f"确认「{supplier_name}」能否贴 FNSKU 与亚马逊外箱箱唛")
+    return list(dict.fromkeys(items))
 
 
 def score_shortlist(payload: Any, query: str = "", *, limit: int = 5,
@@ -256,50 +288,95 @@ def score_shortlist(payload: Any, query: str = "", *, limit: int = 5,
         "count": len(offers),
         "median_price_cny": median_price,
         "target_batch": target_batch,
+        "scores_complete": False,
         "shortlist": shortlist,
-        "note": ("按页面可见信号做七维初评（1–5 分），缺失项标为待厂家确认；不等于审厂结论"
+        "confirmation_checklist": (
+            shortlist[0].get("confirmation_checklist") if shortlist else []
+        ),
+        "note": ("按页面可见信号做七维初评（1–5 分），未补齐 5 项硬证前 composite_score=None；不等于审厂结论"
                  if offers else "未从返回中识别出可评分的 1688 报价"),
     }
 
 
+_APPAREL_RE = re.compile(
+    r"(jumper|sweater|knit|knitwear|pullover|hoodie|shirt|t-shirt|apparel|clothing|garment|"
+    r"dress|pants|jeans|coat|jacket|socks|pajamas|beanie|scarf|gloves|"
+    r"套头衫|毛衣|针织衫|针织|卫衣|服装|衣服|衬衫|外套|连衣裙|裤子|袜子|睡衣|围巾|帽子|服饰)",
+    re.I,
+)
+_KITCHEN_LIQUID_RE = re.compile(
+    r"(bottle|cup|tumbler|mug|flask|jar|bento|lunch\s*box|container|kettle|dispenser|"
+    r"水杯|杯子|饭盒|便当|保鲜盒|水壶|饮水|液|油壶|密封)",
+    re.I,
+)
+_MOUNT_HOME_RE = re.compile(
+    r"(shelf|rack|holder|caddy|hook|mount|organizer|tray|curtain|rod|stand|"
+    r"挂架|置物架|收纳架|挂钩|理线槽|门帘|支架|挂篮|门底)",
+    re.I,
+)
+
 _IMPROVE_MAP = [
-    (r"(漏|leak|spill|洒)", "增加硅胶密封圈/防漏卡扣或一体成型结构，先打样做密封测试"),
-    (r"(滑|slip|slid)", "底部增加硅胶防滑垫或防滑纹理，确认湿水/油面摩擦系数"),
-    (r"(易坏|易断|破|裂|break|flimsy|crack)", "加厚关键受力部位或改用玻纤/金属骨架，做跌落与承重测试"),
-    (r"(尺寸|size|too small|too large|fit)", "增加可调节结构或多规格套装，确认目标站主流尺寸"),
-    (r"(难洗|难清洁|clean|wash|stain)", "改为可拆洗结构、圆角无死角或配清洁刷，减少藏污纳垢"),
-    (r"(噪|noise|loud|quiet|静音)", "优化电机减震/加隔音棉或改静音结构，实测分贝值"),
-    (r"(味|odor|smell|smelly)", "改用食品级无味硅胶/PP 料并增加通风散味工序，提供材质报告"),
-    (r"(安装|装|install|mount)", "改免打孔/磁吸/旋转卡扣安装，附带多场景安装配件"),
-    (r"(电池|续航|charge|battery)", "升级大容量锂电池或 USB-C 快充，标注实测续航与充电时间"),
-    (r"(收纳|storage|space|organize)", "增加可折叠/可叠放/多隔层设计，标注尺寸与承重"),
+    (r"(漏|leak|spill|洒)", "增加硅胶密封圈/防漏卡扣或一体成型结构，先打样做密封测试", {"general", "kitchen_liquid"}),
+    (r"(滑|slip|slid)", "底部增加硅胶防滑垫或防滑纹理，确认湿水/油面摩擦系数", {"general", "kitchen_liquid", "home_mount"}),
+    (r"(起球|缩水|偏小|偏大|尺码|线头|掉色|扎人|itch|itchy|shrink|pill|sizing|stitch|seam|fabric)",
+     "向工厂明确克重与成分配比、做防起球/预缩水工艺并按目标站尺码表实测样衣（含缝线与洗水标检验）", {"apparel"}),
+    (r"(易坏|易断|破|裂|break|flimsy|crack)", "加厚关键受力部位或改用玻纤/金属骨架，做跌落与承重测试", {"general", "kitchen_liquid", "home_mount"}),
+    (r"(尺寸|size|too small|too large|fit)", "核对目标站主流尺寸规格并增加清晰尺码/规格对照说明，拿样实测公差", {"general", "apparel", "kitchen_liquid", "home_mount"}),
+    (r"(难洗|难清洁|clean|wash|stain)", "优化易清洁工艺与洗涤说明，确保不藏污纳垢且经受常规清洗不变形", {"general", "kitchen_liquid", "home_mount"}),
+    (r"(噪|noise|loud|quiet|静音)", "优化电机减震/加隔音棉或改静音结构，实测分贝值", {"general"}),
+    (r"(味|odor|smell|smelly)", "确认环保无异味原料与通风散味工序，索取材质安全报告", {"general", "apparel", "kitchen_liquid", "home_mount"}),
+    (r"(安装|装|install|mount)", "优化安装结构与附带说明书/配件，降低消费者安装门槛", {"general", "home_mount"}),
+    (r"(电池|续航|charge|battery)", "升级电池容量或 USB-C 快充，标注实测续航与充电时间", {"general"}),
+    (r"(收纳|storage|space|organize)", "增加可折叠/可叠放/多隔层设计，标注尺寸与承重", {"general", "home_mount"}),
 ]
 
 
+def detect_category_bucket(category_hint: str = "") -> str:
+    s = str(category_hint or "").strip()
+    if not s:
+        return "general"
+    if _APPAREL_RE.search(s):
+        return "apparel"
+    if _KITCHEN_LIQUID_RE.search(s):
+        return "kitchen_liquid"
+    if _MOUNT_HOME_RE.search(s):
+        return "home_mount"
+    return "general"
+
+
 def improvement_suggestions(pain_points: Optional[List[str]] = None, offers: Optional[List[Dict[str, Any]]] = None,
-                             limit: int = 4) -> List[str]:
-    """把 VOC 痛点转成可向工厂询价/打样的微改良建议（规则兜底，不依赖模型）。"""
+                             limit: int = 4, category_hint: str = "") -> List[str]:
+    """把实测 VOC 痛点转成可向工厂询价/打样的微改良建议；无痛点样本时明确标「待补证」，绝不跨品类套用无关示例。"""
+    bucket = detect_category_bucket(category_hint)
     out: List[str] = []
     for raw in (pain_points or []):
         p = str(raw).strip()
         if not p:
             continue
         action = None
-        for pat, tip in _IMPROVE_MAP:
+        for pat, tip, allowed in _IMPROVE_MAP:
+            if bucket not in allowed and bucket != "general":
+                continue
             if re.search(pat, p, re.I):
                 action = tip
                 break
         if not action:
-            action = "把痛点写进打样需求书，要求工厂给出改款方案与打样周期，拿样对比现款"
+            if bucket == "apparel":
+                action = "将该服装痛点写进打样单，向工厂核对面料克重/成分、尺码公差、缝线工艺与水洗测试，拿样衣试穿复核"
+            else:
+                action = "把该实测痛点写进打样需求书，要求工厂给出针对性改款方案与打样周期，拿样对比现款"
         out.append(f"针对「{p[:60]}」：{action}")
         if len(out) >= limit:
             break
     if not out:
-        out.append("先用竞品差评/Reddit 痛点提炼 1–2 个可感知改良点（如防漏、免打孔、可拆洗），让 2–3 家工厂分别打样报价")
+        if bucket == "apparel":
+            out.append("待补证（暂无足够评论痛点样本，建议先补采亚马逊 1–3 星差评再定改款；服装类可优先核对尺码偏码、面料缩水/起球、缝线做工与洗水标）")
+        else:
+            out.append("待补证（暂无足够评论痛点样本，建议先补采亚马逊 1–3 星差评或按本品类核心使用场景核对痛点，再向 2–3 家工厂提打样改良）")
     if offers:
         with_custom = sum(1 for o in offers if _CUSTOM_RE.search(str(o.get("text") or "")))
         if with_custom:
             out.append(f"短名单中有 {with_custom} 家页面出现定制/贴牌信号，优先向它们发改良需求书，谈 200–300 件小单试产")
         else:
-            out.append("短名单页面均未见明确定制字样，询价时直接问是否支持改模/丝印/定制包装及对应 MOQ 与打样费")
+            out.append("短名单页面均未见明确定制字样，询价时直接问是否支持改款/贴标/定制包装及对应 MOQ 与打样费")
     return out[:limit + 1]

@@ -263,10 +263,10 @@ def _rule_defs(t: Dict[str, Any]) -> List[Dict[str, Any]]:
         {"id": "R11", "name": "毛利率", "axis": "margin_barrier", "path": "gross_margin_pct",
          "kind": "gte", "pass": margin["gross_margin_pass_min"], "warn": margin["gross_margin_warn_min"],
          "fatal": margin["gross_margin_fatal_below"], "unit": "%", "hard": True,
-         "action": "重算成本：换包装降抛重、换供应商、或用组合装抬高客单", "note": "售价扣除采购、头程、佣金、FBA 后的毛利率"},
+         "action": "重算成本：换包装降抛重、换供应商、或用组合装抬高客单", "note": "扣除采购、头程、佣金、FBA、关税和退货仓储后的广告前毛利率"},
         {"id": "R12", "name": "采购价 vs 成本上限", "axis": "margin_barrier", "path": "ceiling_headroom",
          "kind": "gte", "pass": margin["ceiling_headroom_pass_min"], "warn": margin["ceiling_headroom_warn_min"],
-         "unit": "倍", "hard": True, "action": "按现价拿货已越过利润红线，必须压价或换货源后再立项", "note": "采购价上限 ÷ 实际采购价，<1 说明按现价拿货就是亏的"},
+         "unit": "倍", "hard": True, "action": "按现价拿货已越过利润红线，必须压价或换货源后再立项", "note": "采购价上限 ÷ 实际采购价，<1 表示未达广告前目标毛利率"},
         {"id": "R15", "name": "采购+头程占售价", "axis": "margin_barrier", "path": "landed_cost_ratio",
          "kind": "lte", "pass": unit["landed_ratio_pass_max"], "warn": unit["landed_ratio_warn_max"], "unit": "占比",
          "action": "谈价或换供应商，压缩包装体积降头程；压不下来就提价或做组合装",
@@ -303,6 +303,12 @@ def evaluate(facts: Dict[str, Any], rule_ids: Optional[List[str]] = None,
         except (TypeError, ValueError):
             out.append(outcome)
             continue
+        if rd["id"] == "R11":
+            # 仅展示值舍入到一位，不能据此放行上限外的报价。
+            model = facts.get("cost_model") or {}
+            exact = (model.get("summary") or {}).get("pre_ad_margin_unrounded_pct")
+            if exact is not None:
+                val = exact + 1e-10
         kind = rd["kind"]
         if kind == "gte":
             status = PASS if val >= _num(rd.get("pass")) else WARN if val >= _num(rd.get("warn")) else FAIL

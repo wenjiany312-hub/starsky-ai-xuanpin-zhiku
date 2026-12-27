@@ -137,12 +137,26 @@ def _download_name(task, name: str) -> str:
 
 def _ensure_report_html(task_id: str, report_md: Path) -> Path:
     """老记录目录里只有 report.md；按需渲染一份 HTML 落到同目录，下次直接复用。"""
+    from app.core.jsonio import read_json
     out = report_md.parent / "report.html"
-    # 渲染器升级后，旧缓存也要重出（否则老报告永远是旧版式）
-    renderer_mtime = Path(report_html.__file__).stat().st_mtime
-    if out.is_file() and out.stat().st_mtime >= max(report_md.stat().st_mtime, renderer_mtime):
+    verdict_p = report_md.parent / "verdict.json"
+    prd_p = report_md.parent / "prd_sampling.json"
+    # 渲染器升级或 prd_sampling / verdict 更新后重出
+    deps = [report_md.stat().st_mtime, Path(report_html.__file__).stat().st_mtime]
+    if verdict_p.is_file():
+        deps.append(verdict_p.stat().st_mtime)
+    if prd_p.is_file():
+        deps.append(prd_p.stat().st_mtime)
+    if out.is_file() and out.stat().st_mtime >= max(deps):
         return out
-    out.write_text(report_html.render(report_md.read_text(encoding="utf-8")), encoding="utf-8")
+    vdoc = read_json(verdict_p, default={}) if verdict_p.is_file() else {}
+    obs = vdoc.get("shadow_observations") if isinstance(vdoc, dict) else None
+    prd_doc = read_json(prd_p, default=None) if prd_p.is_file() else None
+    out.write_text(report_html.render(
+        report_md.read_text(encoding="utf-8"),
+        shadow_observations=obs if isinstance(obs, list) and obs else None,
+        prd_sampling=prd_doc if isinstance(prd_doc, dict) else None,
+    ), encoding="utf-8")
     return out
 
 
@@ -390,3 +404,98 @@ async def analyze_image_url(req: ImageUrlRequest):
 @router.post("/images/{image_id}/analyze", summary="识别图片里的产品，出中英关键词与风险提示")
 async def analyze_image(image_id: str, req: ImageAnalyzeRequest = ImageAnalyzeRequest()):
     return await _run_vision(image_id, req)
+
+
+class FactoryChecklistItemIn(BaseModel):
+    id: str = Field(..., max_length=64)
+    group: str = Field("general", max_length=40)
+    group_label: str = Field("", max_length=40)
+    title: str = Field(..., max_length=160)
+    detail: str = Field("", max_length=600)
+    checked: bool = False
+    note: str = Field("", max_length=400)
+
+
+class FactoryChecklistSaveRequest(BaseModel):
+    items: List[FactoryChecklistItemIn] = Field(default_factory=list)
+    follow_up_note: str = Field("", max_length=500)
+    sync_to_ledger: bool = True
+    advance_stage: bool = True
+
+
+def _run_dir_for_task(task_id: str) -> Path:
+    root = settings.RUNS_DIR.resolve()
+    cand = (root / task_id).resolve()
+    if cand == root or root not in cand.parents or not cand.is_dir():
+        raise HTTPException(status_code=404, detail="运行目录不存在")
+    return cand
+
+
+@router.get("/tasks/{task_id}/factory-checklist", summary="获取单品报告的工厂沟通与拿样二次小改清单（含一键复制话术，纯本地）")
+async def get_factory_checklist(task_id: str):
+    from app.core import factory_checklist as fc_mod
+    from app.core.jsonio import read_json
+    from app.service.method_pack_service import method_pack_service
+
+    task = _task_or_404(task_id)
+    run_dir = _run_dir_for_task(task_id)
+    saved = read_json(run_dir / "factory_checklist.json", default=None)
+    facts_doc = read_json(run_dir / "facts.json", default={}) or {}
+    run_doc = read_json(run_dir / "run.json", default={"task": task.model_dump(mode="json")}) or {}
+    if isinstance(saved, dict) and isinstance(saved.get("items"), list):
+        facts = facts_doc.get("facts") if isinstance(facts_doc, dict) else {}
+        saved["inquiry_script"] = fc_mod.build_inquiry_script(
+            title=str(saved.get("title") or task.title),
+            market=str(saved.get("market") or task.target_market or "US"),
+            facts=facts if isinstance(facts, dict) else {},
+            items=saved["items"],
+        )
+        return saved
+    pack = method_pack_service.get(task.method_pack_id) if task.method_pack_id else None
+    return fc_mod.build_default_checklist(
+        task_id=task_id,
+        run_doc=run_doc,
+        facts_doc=facts_doc,
+        custom_pack=pack if isinstance(pack, dict) and pack.get("source") == "user" else None,
+    )
+
+
+@router.put("/tasks/{task_id}/factory-checklist", summary="保存工厂沟通与拿样二次小改清单勾选/备注并联动选品台账")
+async def save_factory_checklist(task_id: str, req: FactoryChecklistSaveRequest):
+    from app.core import factory_checklist as fc_mod
+    from app.core.jsonio import read_json, write_json
+    from app.service.selection_ledger_service import selection_ledger_service
+
+    task = _task_or_404(task_id)
+    run_dir = _run_dir_for_task(task_id)
+    facts_doc = read_json(run_dir / "facts.json", default={}) or {}
+    facts = facts_doc.get("facts") if isinstance(facts_doc, dict) else {}
+    existing = read_json(run_dir / "factory_checklist.json", default=None) or {}
+    items = [it.model_dump() for it in req.items]
+    doc = {
+        "schema_version": 1,
+        "task_id": task_id,
+        "title": str(existing.get("title") or task.title),
+        "market": str(existing.get("market") or task.target_market or "US"),
+        "category_bucket": existing.get("category_bucket") or "general",
+        "pain_points_used": existing.get("pain_points_used") or [],
+        "items": items,
+        "follow_up_note": req.follow_up_note.strip(),
+        "inquiry_script": fc_mod.build_inquiry_script(
+            title=str(existing.get("title") or task.title),
+            market=str(existing.get("market") or task.target_market or "US"),
+            facts=facts if isinstance(facts, dict) else {},
+            items=items,
+        ),
+        "updated_at": fc_mod._now_iso(),
+        "local_only_notice": "清单进度与备注仅保存至本机运行目录并同步选品台账；话术仅复制到剪贴板，绝不自动联系工厂或外发。",
+    }
+    write_json(run_dir / "factory_checklist.json", doc, indent=2)
+    ledger_item = None
+    if req.sync_to_ledger:
+        ledger_item = selection_ledger_service.sync_factory_checklist(
+            task_id=task_id,
+            checklist_doc=doc,
+            advance_stage=req.advance_stage,
+        )
+    return {"checklist": doc, "ledger_item": ledger_item}

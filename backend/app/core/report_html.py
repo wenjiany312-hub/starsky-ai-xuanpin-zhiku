@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import html
 import re
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 # 规则状态 → 徽标样式与中文说法。报告里 PASS/WARN 是给阈值表对账用的，
 # 读者要的是“过没过”，两个都给会挤爆单元格。
@@ -76,13 +76,18 @@ def _table_html(rows: List[str]) -> str:
         return [c for c in line.strip().strip("|").split("|")]
 
     head, body = cells(rows[0]), [cells(r) for r in rows[2:]]
-    out = ['<div class="table-wrap"><table>', "<thead><tr>"]
+    col_n = len(head)
+    tbl_cls = ' class="wide-table"' if col_n >= 7 else (' class="mid-table"' if col_n >= 5 else '')
+    out = ['<div class="table-box"><div class="table-wrap" tabindex="0" aria-label="可横向滚动表格">', f'<table{tbl_cls}>', "<thead><tr>"]
     out += [f"<th>{_cell_html(c)}</th>" for c in head]
     out.append("</tr></thead><tbody>")
     for row in body:
         row = (row + [""] * len(head))[:len(head)]
         out.append("<tr>" + "".join(f"<td>{_cell_html(c)}</td>" for c in row) + "</tr>")
     out.append("</tbody></table></div>")
+    if col_n >= 5:
+        out.append('<div class="table-hint">宽表支持容器内左右滑动查看完整列 ↔</div>')
+    out.append("</div>")
     return "".join(out)
 
 
@@ -116,7 +121,10 @@ def _section_id(index: int) -> str:
 
 # 支撑材料：默认折起来。判断、账、待办留在正文里，读者不该翻两屏才看到结论。
 # 前端报告页用同一份标题列表折叠（frontend/src/views/RunDetail.tsx），改这里要同步改那边。
-DETAIL_TITLES = ("图像识别", "五维评分", "关键数据", "规则清单", "竞品样本", "估算假设", "证据索引")
+DETAIL_TITLES = (
+    "图像识别", "五维评分", "关键数据", "规则清单", "竞品样本", "估算假设", "证据索引",
+    "微创新PRD与打样双闸口", "进化规则观察区",
+)
 
 # 旧报告的章节名 → 现名：历史报告在导出时也统一成同一套名称
 _TITLE_ALIAS = {
@@ -347,9 +355,15 @@ code{font-family:var(--mono);font-size:.86em;background:#efece4;border-radius:3p
   color:#3b372f}
 
 /* 版面 */
-.shell{max-width:1240px;margin:0 auto;padding:44px 36px 96px;
-  display:grid;grid-template-columns:196px minmax(0,880px);gap:0 52px;justify-content:center}
-main{grid-column:2;min-width:0}
+.shell{padding:44px clamp(24px,2.25vw,40px) 96px;
+  display:grid;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+@media screen and (min-width:901px){
+  .shell:has(> .toc){grid-template-columns:clamp(196px,13vw,256px) minmax(0,1fr);
+    column-gap:clamp(24px,2vw,40px)}
+}
+main{min-width:0}
+main :is(p,.list,blockquote,.meta,h1,h2,h3,h4){max-inline-size:58em}
+.toc{max-height:calc(100vh - 72px);overflow-y:auto}
 .toc{grid-column:1;position:sticky;top:36px;align-self:start;font-size:12px}
 .toc .t{font-size:10px;letter-spacing:.18em;color:var(--muted);margin-bottom:12px}
 .toc a{display:block;padding:5px 0 5px 12px;color:var(--ink2);border:0;border-left:1px solid var(--rule);
@@ -412,9 +426,22 @@ h4.sub{font-size:13px;margin:18px 0 6px;color:var(--ink2)}
 p{margin:0 0 13px;color:var(--ink2)}
 strong{color:var(--ink);font-weight:600}
 
+/* 决策边界声明条 */
+.boundary-bar{margin:16px 0 8px;padding:12px 16px;background:var(--card);border:1px solid var(--rule);
+  border-left:3px solid var(--accent);border-radius:4px;font-size:12.5px;line-height:1.65;color:var(--ink2);
+  max-inline-size:66em}
+.boundary-bar strong{color:var(--ink)}
+
 /* 表格 */
-.table-wrap{overflow-x:auto;margin:8px 0 20px}
+.table-box{margin:8px 0 20px;max-width:100%}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0;border:1px solid var(--rule2);border-radius:6px;background:var(--card)}
+.table-hint{display:none;padding:4px 10px;font-size:11px;color:var(--muted);background:var(--paper);border-top:1px solid var(--rule2);text-align:right}
 table{width:100%;border-collapse:collapse;font-size:13px;line-height:1.6}
+table.mid-table{min-width:600px}
+table.wide-table{min-width:820px}
+@media screen and (max-width:1100px){
+  .table-hint{display:block}
+}
 .pimg{width:96px;height:96px;object-fit:cover;border-radius:6px;display:block;background:#f3f3f3}
 th{text-align:left;font-weight:500;font-size:10px;letter-spacing:.14em;color:var(--muted);
   padding:0 12px 8px;border-bottom:1px solid var(--ink);white-space:nowrap}
@@ -476,8 +503,8 @@ pre code{background:none;color:inherit;padding:0}
   @page{size:A4;margin:16mm 14mm}
 }
 
-@media (max-width:900px){
-  .shell{grid-template-columns:minmax(0,1fr);padding:28px 20px 72px}
+@media screen and (max-width:900px){
+  .shell{padding:28px 20px 72px}
   .toc{display:none}
   main{grid-column:1}
   .hero{grid-template-columns:1fr;gap:22px}
@@ -488,9 +515,77 @@ pre code{background:none;color:inherit;padding:0}
 """
 
 
-def render(md: str, *, footer_note: str = "") -> str:
-    """markdown 报告 → 完整 HTML 文档。"""
-    lines = md.replace("\r\n", "\n").split("\n")
+def _shadow_observations_markdown(observations: List[Dict[str, Any]]) -> str:
+    rows = [x for x in (observations or []) if isinstance(x, dict)]
+    if not rows:
+        return ""
+    lines = [
+        "## 进化规则观察区（仅观察，不改主结论）",
+        "",
+        "> 以下记录处于观察态（`observe_only=true`），仅用于辅助复核，不改判主结论、不计入规则覆盖率。",
+        "",
+        "| 规则编号 | 模块 | 标题 | 状态 | 观察摘要 |",
+        "|---|---|---|---|---|",
+    ]
+    for ob in rows:
+        rid = str(ob.get("rule_id") or "—")
+        mod = str(ob.get("module") or "—")
+        title = str(ob.get("title") or rid).replace("|", "/")
+        st = f"{ob.get('state_label') or ob.get('state') or '—'} ({ob.get('state') or '—'})"
+        summary = str(ob.get("summary") or "—").replace("|", "/").replace("\n", " ")[:180]
+        lines.append(f"| {rid} | {mod} | {title} | {st} | {summary} |")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def _prd_sampling_markdown_section(prd: Dict[str, Any]) -> str:
+    if not isinstance(prd, dict) or not prd.get("state"):
+        return ""
+    gates = prd.get("gates") or {}
+    ga = gates.get("gate_a_sample_experience") or {}
+    gb = gates.get("gate_b_supplier_delivery") or {}
+    gcc = gates.get("gate_compliance_cost") or {}
+    cost = prd.get("cost_p75") or {}
+    comp = prd.get("compliance_5d") or {}
+    sup = prd.get("supplier_7d") or {}
+    lines = [
+        "## 微创新PRD与打样双闸口",
+        "",
+        f"> 综合状态：**{prd.get('state_label') or prd.get('state')}** ｜ 大货放行锁：**{'已解锁' if prd.get('bulk_po_unblocked') else '锁定'}**",
+        f"> 说明：{prd.get('reason') or '—'}",
+        "",
+        "| 维度 | 状态 | 摘要 |",
+        "|---|---|---|",
+        f"| 闸口 A（样品体验） | `{ga.get('status', 'PENDING')}` | {str(ga.get('reason') or '—').replace('|', '/')} |",
+        f"| 闸口 B（供应商交付） | `{gb.get('status', 'PENDING')}` | {str(gb.get('reason') or '—').replace('|', '/')} |",
+        f"| 成本 P75 与合规五维 | `{gcc.get('status', 'PENDING')}` | 成本={cost.get('cost_gate_status', 'PENDING')}，IP={comp.get('ip_decision', 'pending')}，7维完证={sup.get('complete_count', 0)}/{sup.get('supplier_count', 0)} |",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def render(
+    md: str,
+    *,
+    footer_note: str = "",
+    shadow_observations: Optional[List[Dict[str, Any]]] = None,
+    prd_sampling: Optional[Dict[str, Any]] = None,
+) -> str:
+    """markdown 报告 → 完整 HTML 文档。支持按需附加只读观察区与微创新 PRD 折叠摘要（未传时与旧版完全一致）。"""
+    full_md = md
+    extras: List[str] = []
+    if shadow_observations and "## 进化规则观察区" not in full_md:
+        sec_obs = _shadow_observations_markdown(shadow_observations)
+        if sec_obs:
+            extras.append(sec_obs)
+    if prd_sampling and "## 微创新PRD与打样双闸口" not in full_md:
+        sec_prd = _prd_sampling_markdown_section(prd_sampling)
+        if sec_prd:
+            extras.append(sec_prd)
+    if extras:
+        full_md = full_md.rstrip() + "\n\n" + "\n\n".join(extras) + "\n"
+
+    lines = full_md.replace("\r\n", "\n").split("\n")
     cut = next((i for i, ln in enumerate(lines) if ln.startswith("## ")), len(lines))
     title, verdict, meta = _parse_head(lines[:cut])
     body, toc = _body_html(lines[cut:])
@@ -518,6 +613,7 @@ def render(md: str, *, footer_note: str = "") -> str:
 {toc_html}
 <main>
 {_hero_html(title, verdict, meta)}
+<div class="boundary-bar"><strong>决策边界与复核声明：</strong>本报告为数据辅助决策参考，<strong>不替卖家拍板立项或下单</strong>；正式采购前须结合资金承受度、工厂含税书面报价、拿样实测与人工知识产权（外观专利/商标）复核确认。缺失字段统一标为「待补证」，不以 0 替代。</div>
 {body}
 <footer class="foot"><span>AI 选品智库 · 选品裁定书</span><span>{html.escape(note)}</span></footer>
 </main>

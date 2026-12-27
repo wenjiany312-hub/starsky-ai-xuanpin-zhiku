@@ -218,12 +218,18 @@ class MethodPackService:
             "rules": {"enabled": enabled, "disabled": disabled},
             "defaults": raw.get("defaults") if isinstance(raw.get("defaults"), dict) else {},
             "lens": str(raw.get("lens") or "")[:4000],
+            "factory_focus": [str(x).strip() for x in (raw.get("factory_focus") or []) if str(x).strip()][:10],
             "knowledge_cards": [str(c) for c in (raw.get("knowledge_cards") or [])][:12],
             "mcp_servers": raw.get("mcp_servers") if isinstance(raw.get("mcp_servers"), list) else [],
             "decision": _clean_decision(raw.get("decision"), warnings),
             # 数据源偏好（如 screen: [sellersprite, sorftime]、keywords: [xydc, sif]）：
             # 组名自由，值必须是连接器 id 列表；用户在设置里指定的路由永远优先于它
             "data_sources": _clean_data_sources(raw.get("data_sources")),
+            "rights_review_status": str(raw.get("rights_review_status") or (
+                "user_imported_review_required" if source == "user" else "internal_review_required"
+            )),
+            "attribution_note": str(raw.get("attribution_note") or ""),
+            "provenance": raw.get("provenance") if isinstance(raw.get("provenance"), dict) else {},
             "source": source,
             "path": str(d),
             "has_skill": bool(skill_text),
@@ -270,6 +276,12 @@ class MethodPackService:
         t = copy.deepcopy(rules_mod.thresholds())
         for group, kv in (pack.get("thresholds") or {}).items():
             t.setdefault(group, {}).update(kv)
+        # 单次运行显式目标以百分点计，同时驱动精算、R11 和终审复算。
+        explicit = (params or {}).get("target_margin_pct")
+        if explicit is not None:
+            if isinstance(explicit, bool) or not 0 < float(explicit) < 100:
+                raise ValueError("广告前目标毛利率须大于 0 且小于 100")
+            t["margin"]["gross_margin_pass_min"] = float(explicit)
         all_ids = [rd["id"] for rd in rules_mod._rule_defs(t)]
         enabled = pack["rules"].get("enabled") or all_ids
         rule_ids = [r for r in enabled if r in all_ids and r not in (pack["rules"].get("disabled") or [])]
@@ -362,6 +374,50 @@ class MethodPackService:
             return False
         shutil.rmtree(d)
         return True
+
+    def rename_user_pack(self, pack_id: str, new_name: str, *, attribution_note: str = "") -> Dict[str, Any]:
+        """安全修改用户自导入方法包的展示名称，同时在内部元数据中保留原始名称、来源与权利核查记录。"""
+        import datetime as _dt
+
+        clean_name = str(new_name or "").strip()[:24]
+        if len(clean_name) < 2:
+            raise PackError("新展示名称至少 2 个字")
+        d = (USER_DIR / _slug(pack_id)).resolve()
+        if USER_DIR.resolve() not in d.parents or not d.is_dir():
+            raise PackError("只能重命名本机自导入的方法包")
+        pack_file = d / "pack.yaml"
+        if not pack_file.is_file():
+            raise PackError("该方法包缺少 pack.yaml，无法安全改名")
+        raw = yaml.safe_load(pack_file.read_text(encoding="utf-8", errors="replace")) or {}
+        if not isinstance(raw, dict):
+            raise PackError("pack.yaml 格式无效")
+
+        prov = raw.get("provenance") if isinstance(raw.get("provenance"), dict) else {}
+        if not prov.get("original_name"):
+            prov["original_name"] = str(raw.get("name") or pack_id)
+        if raw.get("author") and not prov.get("original_author"):
+            prov["original_author"] = str(raw.get("author"))
+        prov["renamed_from"] = str(raw.get("name") or pack_id)
+        prov["renamed_at"] = _dt.datetime.now().isoformat(timespec="seconds")
+        prov["note"] = "仅调整本机展示名；改名不改变原始内容权利与许可属性，保留内部来源追溯。"
+
+        raw["name"] = clean_name
+        raw["provenance"] = prov
+        if not raw.get("rights_review_status"):
+            raw["rights_review_status"] = "user_imported_external_notes_review_required"
+        if attribution_note:
+            raw["attribution_note"] = attribution_note[:240]
+        elif not raw.get("attribution_note"):
+            raw["attribution_note"] = (
+                f"源自用户自导入外部笔记（原名：{prov['original_name']}"
+                + (f"，原署名：{prov['original_author']}" if prov.get("original_author") else "")
+                + "）；仅限本机自用，对外商用前需权利核查或独立净室重写。"
+            )
+        pack_file.write_text(yaml.safe_dump(raw, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        pack = self._load_dir(d, "user")
+        if not pack:
+            raise PackError("改名后读取方法包失败")
+        return pack
 
 
 # ---------------------------------------------------------------- 从原文生成方法包
@@ -489,9 +545,125 @@ def _sanitize_draft(raw: Dict[str, Any], fallback_name: str) -> Tuple[Dict[str, 
         "rules": {"disabled": disabled},
         "defaults": defaults,
         "lens": str(raw.get("lens") or "").strip()[:4000],
+        "factory_focus": [str(x).strip()[:120] for x in (raw.get("factory_focus") or []) if str(x).strip()][:8],
+        "rights_review_status": str(raw.get("rights_review_status") or "user_diy_self_authored"),
+        "attribution_note": str(raw.get("attribution_note") or "用户在本机 DIY 生成并确认保存的个人选品方案；如原文来自第三方课程或笔记，仅限本机自用，对外商用前须自行核实权利与许可。"),
         "notes": str(raw.get("notes") or "").strip()[:200],
     }
     return draft, warnings
+
+
+def _rule_extract_from_text(src: str, fallback: str, author: str = "") -> Tuple[Dict[str, Any], List[str]]:
+    """LLM 不可用或离线时的确定性规则提取兜底：从中文/英文选品笔记中解析明确数值红线、权重偏好与工厂关注项。"""
+    thresholds: Dict[str, Dict[str, float]] = {}
+    warnings: List[str] = []
+
+    def _m_num(pat: str) -> Optional[float]:
+        m = re.search(pat, src, re.I)
+        if not m:
+            return None
+        try:
+            return float(m.group(1).replace(",", ""))
+        except (TypeError, ValueError):
+            return None
+
+    vol = _m_num(r"周搜索量?(?:至少|不低于|大于|>=|≥|达到|要够|超过)?\s*([\d,]+(?:\.\d+)?)")
+    if vol and vol >= 50:
+        thresholds.setdefault("demand", {})["min_weekly_search_volume"] = vol
+        thresholds["demand"]["warn_weekly_search_volume"] = round(vol * 0.5, 1)
+
+    top3 = _m_num(r"top\s*3[^0-9\n]{0,12}(\d+(?:\.\d+)?)\s*%")
+    if top3 and 1 <= top3 <= 95:
+        thresholds.setdefault("competition", {})["top3_click_share_pass_max"] = round(top3 / 100.0, 3)
+        thresholds["competition"]["top3_click_share_warn_max"] = round(min(0.85, (top3 + 15) / 100.0), 3)
+
+    rev = _m_num(r"评论(?:数|中位数)?[^0-9\n]{0,10}(\d+(?:\.\d+)?)\s*(?:条|个)?(?:以内|以下|内|<=|≤)")
+    if rev and rev >= 10:
+        thresholds.setdefault("competition", {})["median_reviews_pass_max"] = rev
+
+    pm = re.search(r"(?:售价|价格|客单价?)[^0-9\n]{0,10}\$?(\d+(?:\.\d+)?)\s*(?:到|~|-|–|至)\s*\$?(\d+(?:\.\d+)?)", src, re.I)
+    if pm:
+        lo, hi = float(pm.group(1)), float(pm.group(2))
+        if 1 <= lo < hi <= 2000:
+            thresholds.setdefault("price", {})["avg_price_pass_min"] = lo
+            thresholds["price"]["avg_price_warn_max"] = hi
+    else:
+        pmin = _m_num(r"(?:售价|客单价?)[^0-9\n]{0,8}(?:至少|不低于|>=|≥)\s*\$?(\d+(?:\.\d+)?)")
+        if pmin and 1 <= pmin <= 1000:
+            thresholds.setdefault("price", {})["avg_price_pass_min"] = pmin
+
+    gm = _m_num(r"(?:毛利率?|利润率?)[^0-9\n]{0,10}(\d+(?:\.\d+)?)\s*%")
+    if gm and 5 <= gm <= 90:
+        thresholds.setdefault("margin", {})["gross_margin_pass_min"] = gm
+        thresholds["margin"]["gross_margin_warn_min"] = max(10.0, round(gm - 8.0, 1))
+
+    moq = _m_num(r"(?:moq|起订量)[^0-9\n]{0,10}(\d+(?:\.\d+)?)")
+    if moq and moq >= 1:
+        thresholds.setdefault("supply", {})["moq_pass_max"] = moq
+
+    offers = _m_num(r"(?:1688|供应商|工厂|货源)[^0-9\n]{0,10}(?:至少|>=|≥|不少于)\s*(\d+)\s*家")
+    if offers and offers >= 1:
+        thresholds.setdefault("supply", {})["offers_pass_min"] = offers
+
+    weights = dict(DEFAULT_WEIGHTS)
+    if re.search(r"利润|毛利|成本|资金", src):
+        weights["margin_barrier"] += 0.12
+    if re.search(r"差异化|痛点|微创新|改款|差评", src):
+        weights["differentiation"] += 0.10
+    if re.search(r"蓝海|垄断|集中度|评论|竞争", src):
+        weights["competition"] += 0.08
+    if re.search(r"趋势|季节|热点|飙升", src):
+        weights["trend"] += 0.08
+    if re.search(r"不追趋势|不看趋势|反季节", src):
+        weights["trend"] = max(0.05, weights["trend"] - 0.12)
+    weights = _clean_weights(weights) or dict(DEFAULT_WEIGHTS)
+
+    factory_focus: List[str] = []
+    for pat, label in (
+        (r"贴标|fnsku", "核对 FNSKU 贴标能力与单件贴标费"),
+        (r"箱唛|外箱|装箱", "核对亚马逊外箱箱唛与单箱重量规范"),
+        (r"开票|含税|专票", "要求提供含税阶梯报价与开票类型"),
+        (r"moq|起订|试单|小批量", "确认低 MOQ 小批量试单门槛与定制起订量"),
+        (r"交期|旺季|现货|排产", "书面确认打样周期与旺季大货交期"),
+        (r"改款|微创新|定制|打样|包装", "拿样验证微改款/定制包装与实测尺寸毛重"),
+        (r"面料|尺码|缩水|起球|服装|毛衣|套头衫", "核对服装尺码公差、面料克重/防缩水起球及洗水标"),
+    ):
+        if re.search(pat, src, re.I):
+            factory_focus.append(label)
+    if not factory_focus:
+        factory_focus = [
+            "要求工厂按 100/300/500 件报含税阶梯价并确认 MOQ",
+            "拿样实测包装长宽高与毛重，确认不触发 FBA 跳档",
+        ]
+
+    defaults: Dict[str, Any] = {"check_ip": True}
+    if re.search(r"评论|痛点|差评|voc", src, re.I):
+        defaults["check_voc"] = True
+
+    tags = ["DIY方案"]
+    for kw, tag in (("精铺", "精铺"), ("利润", "利润优先"), ("蓝海", "蓝海"), ("微创新", "痛点微改"), ("高客单", "高客单"), ("季节", "季节档期")):
+        if kw in src and tag not in tags:
+            tags.append(tag)
+
+    if not thresholds:
+        warnings.append("原文未识别出明确数字门槛，已保留默认阈值并按关键词倾向调整五维权重；可在保存前或 pack.yaml 中微调。")
+
+    raw = {
+        "name": fallback,
+        "description": f"由本机规则引擎从个人选品笔记提炼的自定义方案（含 {sum(len(v) for v in thresholds.values())} 项自定义门槛）。",
+        "tags": tags[:6],
+        "weights": weights,
+        "thresholds": thresholds,
+        "rules": {"disabled": []},
+        "defaults": defaults,
+        "lens": f"按「{fallback}」自定义方案核查：优先对照提取出的硬门槛与权重偏好，缺证项统一标「待补证」，不以总分替代成本与 IP 人工复核。原始要点摘要：{src[:320]}",
+        "factory_focus": factory_focus,
+        "notes": "本地规则提取兜底生成（未调用外部云端模型）",
+    }
+    draft, sanitize_warn = _sanitize_draft(raw, fallback)
+    if author:
+        draft["author"] = author
+    return draft, warnings + sanitize_warn
 
 
 def draft_yaml(draft: Dict[str, Any]) -> str:
@@ -499,33 +671,62 @@ def draft_yaml(draft: Dict[str, Any]) -> str:
     return yaml.safe_dump(body, allow_unicode=True, sort_keys=False, default_flow_style=False)
 
 
-async def generate_from_text(text: str, name: str = "", author: str = "") -> Dict[str, Any]:
-    """方法论原文 → 参数包草稿（不落盘，先给人看）。"""
+async def generate_from_text(text: str, name: str = "", author: str = "", prefer_rules: bool = False) -> Dict[str, Any]:
+    """方法论原文 → 参数包草稿（不落盘，先给人看；LLM 不可用或离线时自动切换透明标注的规则提取兜底）。"""
     from app.core.llm_gateway import LLMError, llm_gateway
 
     src = (text or "").strip()
-    if len(src) < 80:
-        raise PackError("原文太短，至少 80 字才能提炼出可用的参数")
+    if len(src) < 20:
+        raise PackError("方法论描述太短，至少写 20 个字（建议写明核心门槛或关注点）才能提炼参数")
     if len(src) > 40000:
         src = src[:40000]
     meta, body = _frontmatter(src)
     src = body.strip() or src
-    fallback = name or str(meta.get("name") or "") or "自定义方法论"
+    fallback = name or str(meta.get("name") or "") or "我的自定义选品方案"
 
-    prompt = GEN_PROMPT.format(thresholds=_threshold_catalog_text(), rules=_rule_catalog_text())
-    prompt += f"\n\n方法论名称（可参考）：{fallback}\n\n原文：\n{src}"
-    try:
-        out = await llm_gateway.complete(prompt, role="strong", temperature=0.2,
-                                         max_tokens=8000, timeout=240)
-    except LLMError as exc:
-        raise PackError(f"模型没给出可用结果：{exc}") from exc
-    raw = _json_obj(out)
-    if not raw:
-        raise PackError("模型输出不是 JSON，没能解析出参数")
-    draft, warnings = _sanitize_draft(raw, fallback)
-    if author:
-        draft["author"] = author
-    return {"draft": draft, "yaml": draft_yaml(draft), "warnings": warnings, "source_chars": len(src)}
+    mode = "rule_fallback"
+    mode_label = "本地规则提取兜底（未调用外部模型，已按本机规则解析门槛、权重与工厂关注项，请核对后保存）"
+    llm_error_note = ""
+
+    if not prefer_rules and not settings.LOCAL_OFFLINE:
+        prompt = GEN_PROMPT.format(thresholds=_threshold_catalog_text(), rules=_rule_catalog_text())
+        prompt += f"\n\n方法论名称（可参考）：{fallback}\n\n原文：\n{src}"
+        try:
+            out = await llm_gateway.complete(prompt, role="strong", temperature=0.2,
+                                             max_tokens=8000, timeout=180)
+            raw = _json_obj(out)
+            if raw:
+                draft, warnings = _sanitize_draft(raw, fallback)
+                if not draft.get("factory_focus"):
+                    rule_draft, _ = _rule_extract_from_text(src, fallback, author)
+                    draft["factory_focus"] = rule_draft.get("factory_focus") or []
+                if author:
+                    draft["author"] = author
+                return {
+                    "draft": draft,
+                    "yaml": draft_yaml(draft),
+                    "warnings": warnings,
+                    "source_chars": len(src),
+                    "mode": "llm",
+                    "mode_label": "AI 模型提炼（已结合当前配置的模型解析，保存前请核对阈值与权重）",
+                }
+            llm_error_note = "模型未返回可解析 JSON，已自动切换本地规则提取兜底"
+        except (LLMError, Exception) as exc:  # noqa: BLE001
+            llm_error_note = f"模型当前不可用（{str(exc)[:80]}），已自动切换本地规则提取兜底"
+    elif settings.LOCAL_OFFLINE:
+        llm_error_note = "当前处于本机离线隔离模式，未发外部模型请求，已启用本地规则提取兜底"
+
+    draft, warnings = _rule_extract_from_text(src, fallback, author)
+    if llm_error_note:
+        warnings = [llm_error_note, *warnings]
+    return {
+        "draft": draft,
+        "yaml": draft_yaml(draft),
+        "warnings": warnings,
+        "source_chars": len(src),
+        "mode": mode,
+        "mode_label": mode_label,
+    }
 
 
 def install_draft(draft: Dict[str, Any], source_text: str, overwrite: bool = False) -> Dict[str, Any]:

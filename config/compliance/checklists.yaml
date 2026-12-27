@@ -183,6 +183,13 @@ attributes:
   - 衬衫
   - 衣服
   - 服装
+  - 套头衫
+  - 毛衣
+  - 针织衫
+  - 卫衣
+  - 外套
+  - 裤子
+  - 连衣裙
   - 面料
   - 毛毯
   - 毛巾
@@ -190,6 +197,19 @@ attributes:
   - 袜子
   - 帽子
   - shirt
+  - t-shirt
+  - jumper
+  - sweater
+  - pullover
+  - knitwear
+  - hoodie
+  - jacket
+  - coat
+  - dress
+  - pants
+  - jeans
+  - clothing
+  - garment
   - apparel
   - fabric
   - blanket

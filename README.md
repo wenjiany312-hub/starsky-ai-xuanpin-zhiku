@@ -4,7 +4,7 @@
 
 你只需要给一个产品想法（中文即可）、关键词、产品图或竞品表，它会把「找灵感 → 判断能不能做 → 算清利润 → 查合规/找工厂 → 推新路线」串成一条流水线，最后给你一个**可解释、可追溯、可打印**的选品结论，而不是一堆需要自己猜的数据。
 
-[![Version](https://img.shields.io/badge/version-v4.3.8-2563eb?style=flat-square)](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases)
+[![Version](https://img.shields.io/badge/version-v5.0.0-2563eb?style=flat-square)](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-0f172a?style=flat-square)](#下载)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square)](#你需要准备什么)
 
@@ -64,22 +64,17 @@
 
 ---
 
-## 核心功能地图
+## 核心功能地图（V5 实战 5 步主线）
 
 | 左侧导航 | 里面有什么 |
 |---|---|
-| **工作台** | 两个入口：「我有品·验可行性」输入产品想法/图片/竞品表；「我有法·逆向找品」按方法论反推候选。 |
-| **灵感雷达** | 多国站点平台勾选、免费公开采集轨 + 已接 MCP 增强轨；每日快照、热搜飙升词、跨平台爆品线索，一键送入加工台。 |
-| **选品日历** | 6 国本地化档期、动态备货窗口与最晚下单日、档期礼品头脑风暴候选卡。 |
-| **选品加工台** | 输入产品想法 / 关键词 / 产品图 / 自有竞品表；选方法论、设成本、开跑 13 步流水线。 |
-| **选品记录** | 每次运行逐步进度、结论卡、完整报告（Markdown/HTML）、证据、事实、终审补充、多方法论对比；激活正式授权后可下载报告、导出与新运行。 |
-| **落地工具箱** | 6 国精细算价器（保本 CPC/ACoS + 压力测试）、合规/报关双清单、1688 工厂七维评分、Shopee 跨市场参考（手动可选）。 |
-| **进化中心** | 方法论/礼品打法/推新 CPC 打法投喂与自动蒸馏；采集插件可视化插拔台。 |
-| **方法论库** | 内置方法论包 + 导入 zip/文件夹/粘贴原文编译；同一份数据换方法论重算，不重复花额度。 |
-| **知识库** | 选品知识卡与实操手册检索，自进化生成的卡片也会进入这里。 |
-| **数据源** | 手动接入 SIF、西柚、Sorftime、1688、卖家精灵等 MCP；首次启动发现本机其他 Agent 的 MCP 时由你选择是否导入，不会静默读取；内置 1688 本地抓取一键安装器。 |
-| **模型设置** | 配置 MagPie / DeepSeek / 智谱 / OpenAI / Anthropic / OpenRouter / Ollama 等模型并分配角色。 |
-| **使用说明 / 授权与更新** | 三步上手体检与故障排查；14 天 / 30 次试用（试用期可配置、运行、在线查看，下载/导出/编辑需正式授权）；链动小铺卡密核销、设备码离线授权激活与 GitHub 一键检查更新。 |
+| **1 作战总控台** | 起步门户与漏斗总览：一键进入深度验品、发现灵感、选品台账或快捷工具，直观查看核心在跑任务与漏斗转化。 |
+| **2 发现与选品日历** | 集合 **多平台灵感雷达**、**场景与增量新品发现**、**主品痛点逆向挖掘**（配件/套装/词根树/属性分层）、**全球 6 站节日选品日历**，线索一键送入验品。 |
+| **3 深度验品工作台** | **13 步全链路深度验品（含智能选法）** + **快速独立工具箱**（6 国精细算价、保本 CPC/ACoS、合规/报关双清单、1688 评厂、Shopee 跨市场参考）。 |
+| **4 选品台账与收藏夹** | **全维度选品台账与收藏夹**（漏斗流转、首判快照、7 大淘汰死因防坑复盘、双 Sheet Excel 导出）+ **原始运行日志列表**，每份报告自动生成工厂沟通与拿样清单。 |
+| **5 方法论适配目录** | **56 项标准化选品规则体系与智能选法向导**（支持表单试算与防雷核查清单）、**DIY 选品方案闭环**（支持自定义展示名与参数）、**场景实战手册与知识卡**、**外部经验蒸馏进化**、**方法库增量与版本治理**。 |
+| **数据源与系统设置** | **5 大数据源与额度**（支持多 Agent 本机 MCP 一键扫描同步 + 内置 1688 本地抓取安装器）、**AI 模型配置**（MagPie / DeepSeek / 智谱 / OpenAI / Anthropic / OpenRouter / Ollama）、**快速上手指南**。 |
+| **授权与更新 / AI 助手** | 侧栏与顶栏均有显性「**授权与更新**」入口（14 天 / 30 次试用、¥499 买断卡密核销、设备码离线授权、GitHub 一键检查与无损更新）；`⌘K` 随时呼出 AI 选品助手，`⌘\` 可折叠侧栏适配 4K 大屏。 |
 
 ---
 
@@ -105,8 +100,8 @@
 
 | 系统 | 安装包下载 | 校验文件 | 安装方式 |
 |---|---|---|---|
-| **macOS** | **[⬇ 下载 macOS 版（v4.3.8）](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.8/starsky-ai-xuanpin-zhiku-v4.3.8-mac.zip)** | [sha256](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.8/starsky-ai-xuanpin-zhiku-v4.3.8-mac.zip.sha256) | 解压后终端执行 `python3 desktop_launcher.py`；想要桌面图标可再执行 `python3 desktop_launcher.py --make-app --install` |
-| **Windows** | **[⬇ 下载 Windows 版（v4.3.8）](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.8/starsky-ai-xuanpin-zhiku-v4.3.8-windows.zip)** | [sha256](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v4.3.8/starsky-ai-xuanpin-zhiku-v4.3.8-windows.zip.sha256) | 解压到简单路径（如 `D:\AI选品智库`），双击 `启动AI选品智库.bat`（首次启动会自动在桌面生成快捷方式） |
+| **macOS** | **[⬇ 下载 macOS 版（v5.0.0）](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v5.0.0/starsky-ai-xuanpin-zhiku-v5.0.0-mac.zip)** | [sha256](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v5.0.0/starsky-ai-xuanpin-zhiku-v5.0.0-mac.zip.sha256) | 解压后终端执行 `python3 desktop_launcher.py`；想要桌面图标可再执行 `python3 desktop_launcher.py --make-app --install` |
+| **Windows** | **[⬇ 下载 Windows 版（v5.0.0）](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v5.0.0/starsky-ai-xuanpin-zhiku-v5.0.0-windows.zip)** | [sha256](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases/download/v5.0.0/starsky-ai-xuanpin-zhiku-v5.0.0-windows.zip.sha256) | 解压到简单路径（如 `D:\AI选品智库`），双击 `启动AI选品智库.bat`（首次启动会自动在桌面生成快捷方式） |
 
 > 如果上方按钮提示不存在，说明新版本正在发布中，可到 [Releases 页面](https://github.com/wenjiany312-hub/starsky-ai-xuanpin-zhiku/releases) 查看当前可下载版本；官网产品页：[https://starskyai.cc/#selection](https://starskyai.cc/#selection)。
 
@@ -119,7 +114,17 @@
 
 ---
 
-## 当前版本 v4.3.8 亮点
+## 当前版本 v5.0.0 亮点
+
+- **V5 实战 5 步导航 & 4K 可折叠侧栏**：将导航精简为「1 作战总控台 → 2 发现与选品日历 → 3 深度验品工作台 → 4 选品台账与收藏夹 → 5 方法论适配目录」五步主线，支持 `⌘\` 折叠左侧栏适配 2K/4K 大屏，窄屏自适应防截断；左侧栏、折叠顶栏与窄屏顶栏均保留显性「**授权与更新**」入口。
+- **全维度选品台账与双 Sheet Excel 复盘导出**：沉淀候选品漏斗状态、收藏夹、首判快照、7 大淘汰死因防坑复盘库，支持一键导出双 Sheet Excel 工作簿与「复用老品模板测新款」。
+- **56 项标准化选品规则体系 & DIY 选品方案闭环**：按 6 大实战阶段 × 7 类产品形态归口 56 项标准化选品规则，配套智能选法向导、零 JSON 表单试算器与静态防雷核查清单；支持粘贴自有笔记编译成 DIY 选品方案并自定义展示名。
+- **多 Agent 本机 MCP 一键扫描同步**：在「数据源与系统设置」支持扫描并按需勾选同步本机 Claude / Codex / Cursor / Antigravity 等客户端已配置的 MCP 数据源（仅经用户明确勾选才导入）。
+- **评论 1–5 星分层、双分母缺证护栏与站外热点证伪**：严格区分宽词与精确形态词、新品数量占比与销量占比，自动拦截“新品多但没销量/自营垄断”伪蓝海；缺少关键证据统一标记「待验证」绝不补猜数字。
+- **每份报告附工厂沟通与拿样清单 + 微创新打样 PRD 闭环**：基于痛点分层与三情景采购双上限，自动生成可交付工厂询价与验样的沟通清单、包装尺寸敏感度测算与双闸口打样 PRD，并支持平级增量导出星空 S1 产物目录。
+- **离线更新与安全合规升级**：打包产物与客户端更新器命名完全统一，新增公开版隐私与合规自检守卫；旧版本（如 v4.3.8）直接在「授权与更新」页点「检查更新 → 一键更新」即可无损升级至 `v5.0.0`，完整保留本地记录、密钥、配置与授权。
+
+### 前序版本亮点（v4.3.x）
 
 - **宽屏 / 4K 自适应满铺（v4.3.8）**：移除固定 `1240px` 与授权页 `max-w-4xl` 宽度限制，主内容区随屏幕宽度自适应铺开，彻底告别大屏两侧留白。
 - **菜单更名（v4.3.7）**：左侧导航与页面标题由「授权」改为「**授权与更新**」，让用户一眼找到卡密激活、设备码与 GitHub 一键更新入口。

@@ -15,6 +15,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
+from app.core.config import settings
 from app.core.logger import logger
 from app.core.mcp_client import mcp_client_pool, dig
 from app.core.redact import redact
@@ -30,12 +31,20 @@ CAPABILITY_LABELS: Dict[str, str] = {
     "market.keyword_demand": "关键词需求生命周期（增长/萎缩/季节性）",
     "market.keyword_history": "关键词历史搜索量明细",
     "market.keyword_opportunities": "词根下机会词筛选",
+    "market.keyword_longtails": "同形态长尾精确词扩展（限≤3词）",
     "market.root_competitors": "词根竞品榜单（买家点击视角）",
     "market.asin_profile": "ASIN 基础档案（价格/评分/BSR/上架时间）",
+    "market.asin_reviews": "ASIN 评论与 1–3 星差评痛点（P0-1 主品倒推配件）",
+    "market.related_exposure": "ASIN 关联曝光/同购线索（P0-1 跨多主品重复同购）",
+    "market.asin_variations": "ASIN 变体明细与规格矩阵（P0-1 老品拓尺寸）",
+    "market.asin_content": "ASIN 标题/五点/技术参数与尺寸规格",
+    "market.asin_price_history": "ASIN 历史标价与折后/Coupon 趋势（限≤3竞品）",
     "market.asin_traffic": "Listing 流量结构（自然 vs 广告）",
     "market.asin_keywords": "ASIN 反查流量词与排名",
     "market.category_report": "类目大盘报告（销量/价格带/集中度/退货）",
     "market.category_products": "类目 Top100 商品榜单",
+    "market.category_new_releases": "类目同周期新品数量与销量份额趋势",
+    "market.google_trend": "Google Trends 地域趋势对照（可选）",
     "market.product_search": "商品条件筛选",
     "market.product_detail": "商品详情",
     "market.breakout_products": "潜力爆款发现",
@@ -67,12 +76,20 @@ CAPABILITY_ROUTES: Dict[str, List[str]] = {
     "market.keyword_demand": ["sif"],
     "market.keyword_history": ["xydc", "sif"],
     "market.keyword_opportunities": ["sif"],
+    "market.keyword_longtails": ["sif", "xydc", "sorftime", "sellersprite"],
     "market.root_competitors": ["sif", "xydc"],
     "market.asin_profile": ["sif", "xydc", "sorftime"],
+    "market.asin_reviews": ["sorftime", "xydc", "sellersprite"],
+    "market.related_exposure": ["sorftime", "sellersprite"],
+    "market.asin_variations": ["sorftime", "xydc"],
+    "market.asin_content": ["sorftime", "sellersprite"],
+    "market.asin_price_history": ["sellersprite", "sorftime", "xydc"],
     "market.asin_traffic": ["sif", "xydc"],
     "market.asin_keywords": ["sif", "xydc"],
     "market.category_report": ["sorftime"],
     "market.category_products": ["sorftime"],
+    "market.category_new_releases": ["sellersprite", "xydc"],
+    "market.google_trend": ["sellersprite"],
     "market.product_search": ["sellersprite", "sorftime", "xydc"],
     "market.product_detail": ["sorftime", "xydc"],
     "market.breakout_products": ["xydc"],
@@ -133,6 +150,7 @@ _CONNECTORS: List[ConnectorDef] = [
             "market.keyword_demand": "market_get_keyword_demand",
             "market.keyword_history": "market_get_keyword_history",
             "market.keyword_opportunities": "market_screen_keyword_opportunities",
+            "market.keyword_longtails": "market_screen_keyword_opportunities",
             "market.root_competitors": "market_get_keyword_root_competitors",
             "market.asin_profile": "market_get_asin_profile",
             "market.asin_traffic": "ops_get_listing_traffic_overview",
@@ -152,7 +170,13 @@ _CONNECTORS: List[ConnectorDef] = [
             "market.product_search": "product_search",
             "market.product_detail": "product_detail",
             "market.asin_profile": "product_detail",
+            "market.asin_reviews": "product_reviews",
+            "market.related_exposure": "related_product_exposure",
+            "market.asin_variations": "product_variations",
+            "market.asin_content": "product_content",
+            "market.asin_price_history": "product_trend",
             "market.keyword_info": "keyword_detail",
+            "market.keyword_longtails": "keyword_extends",
             "market.asin_keywords": "product_traffic_terms",
             "supply.1688_search": "ali1688_similar_product",
             "supply.1688_image_search": "ali1688_product_search_from_image",
@@ -184,13 +208,18 @@ _CONNECTORS: List[ConnectorDef] = [
             "market.keyword_info": "get_keyword_info",
             "market.keyword_trend": "get_keyword_aba_trends",
             "market.keyword_history": "get_keyword_aba_trends",
+            "market.keyword_longtails": "find_related_keywords",
             "market.asin_keywords": "get_asin_keywords",
             "market.keyword_competition": "get_keyword_asin_analysis",
             "market.root_competitors": "get_keyword_asin_analysis",
             "market.product_search": "search_products",
             "market.product_detail": "get_asin_info",
             "market.asin_profile": "get_asin_info",
+            "market.asin_reviews": "get_asin_reviews",
+            "market.asin_variations": "get_asin_variations",
+            "market.asin_price_history": "get_asin_info_trends",
             "market.asin_traffic": "get_asin_traffic",
+            "market.category_new_releases": "get_category_new_release_opportunity_trends",
             "market.breakout_products": "discover_breakout_products",
             "radar.potential_products": "discover_breakout_products",
         },
@@ -213,8 +242,15 @@ _CONNECTORS: List[ConnectorDef] = [
         hints=["sellersprite", "卖家精灵"],
         tools={
             "market.keyword_info": "keyword_research",
+            "market.keyword_longtails": "keyword_miner",
             # 反查 ASIN 流量词用 traffic_keyword；competitor_lookup 是「商品列表筛选」，不是这个能力
             "market.asin_keywords": "traffic_keyword",
+            "market.asin_reviews": "review",
+            "market.related_exposure": "asin_competitor",
+            "market.asin_content": "asin_detail",
+            "market.asin_price_history": "keepa_info",
+            "market.category_new_releases": "market_listing_date_distribution",
+            "market.google_trend": "google_trend",
             # 六道门的商品/市场筛选优先走卖家精灵：competitor_lookup 按关键词拉商品列表，
             # 可按月销/评论/价格/上架时间排序过滤，正是「同特征竞品筛查」的主路
             "market.product_search": "competitor_lookup",
@@ -500,6 +536,205 @@ def _ss_products(args: Dict[str, Any]) -> Dict[str, Any]:
                         "page": 1, "size": size, "variation": "Y"}}
 
 
+def _first_asin(args: Dict[str, Any]) -> str:
+    asins = args.get("asins") or ([args["asin"]] if args.get("asin") else [])
+    return str(asins[0]).strip().upper() if asins else ""
+
+
+def _sorftime_site(args: Dict[str, Any]) -> str:
+    c = str(args.get("country") or args.get("amz_site") or "US").strip().upper()
+    return {"UK": "GB"}.get(c, c)
+
+
+def _sif_opportunities(args: Dict[str, Any]) -> Dict[str, Any]:
+    kw = str(args.get("keyword_root") or args.get("keyword") or "").strip()
+    return {
+        "keyword_root": kw,
+        "country": str(args.get("country") or "US").upper(),
+        "pageNum": int(args.get("pageNum") or 1),
+        "pageSize": min(int(args.get("pageSize") or 20), 50),
+    }
+
+
+def _sorftime_keyword_extends(args: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "keyword": str(args.get("keyword") or "").strip(),
+        "keyword_support_site": _sorftime_site(args),
+        "page": int(args.get("page") or 1),
+    }
+
+
+def _sorftime_price_trend(args: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "amz_site": _sorftime_site(args),
+        "asin": _first_asin(args),
+        "type": str(args.get("type") or "Price"),
+        "period": str(args.get("period") or "Monthly"),
+    }
+
+
+def _sorftime_reviews(args: Dict[str, Any]) -> Dict[str, Any]:
+    scope = str(args.get("review_scope") or "negative").strip().lower()
+    out: Dict[str, Any] = {
+        "amz_site": _sorftime_site(args),
+        "asin": _first_asin(args),
+        "page": int(args.get("page") or 1),
+    }
+    if args.get("star"):
+        out["star"] = str(args["star"])
+    elif args.get("review_type"):
+        out["review_type"] = str(args["review_type"])
+    elif scope == "all":
+        out["review_type"] = "Both"
+    else:
+        out["review_type"] = "Negative"
+    return out
+
+
+def _sorftime_asin_only(args: Dict[str, Any]) -> Dict[str, Any]:
+    return {"amz_site": _sorftime_site(args), "asin": _first_asin(args)}
+
+
+def _sorftime_variations(args: Dict[str, Any]) -> Dict[str, Any]:
+    return {"amz_site": _sorftime_site(args), "asin": _first_asin(args), "page": int(args.get("page") or 1)}
+
+
+def _ss_keyword_miner(args: Dict[str, Any]) -> Dict[str, Any]:
+    kw = str(args.get("keyword") or "").strip()
+    return {"request": {
+        "marketplace": str(args.get("country") or args.get("marketplace") or "US").upper(),
+        "keyword": kw,
+        "order": {"field": "searches", "desc": True},
+        "page": 1,
+        "size": min(int(args.get("size") or 20), 50),
+    }}
+
+
+def _ss_flat_asin(args: Dict[str, Any]) -> Dict[str, Any]:
+    """卖家精灵 keepa_info / asin_detail / asin_competitor / review 为顶层扁平参数（不包 request）。"""
+    out: Dict[str, Any] = {
+        "marketplace": str(args.get("country") or args.get("marketplace") or "US").upper(),
+        "asin": _first_asin(args),
+    }
+    return out
+
+
+def _ss_keepa(args: Dict[str, Any]) -> Dict[str, Any]:
+    out = _ss_flat_asin(args)
+    out["dailyLatest"] = True
+    return out
+
+
+def _ss_reviews(args: Dict[str, Any]) -> Dict[str, Any]:
+    scope = str(args.get("review_scope") or "negative").strip().lower()
+    out = _ss_flat_asin(args)
+    stars = [1, 2, 3, 4, 5] if scope == "all" else [1, 2, 3]
+    out.update({"page": int(args.get("page") or 1), "size": int(args.get("size") or 20), "starList": stars})
+    return out
+
+
+def _ss_competitor(args: Dict[str, Any]) -> Dict[str, Any]:
+    out = _ss_flat_asin(args)
+    out["size"] = min(int(args.get("size") or 20), 50)
+    return out
+
+
+def _ss_google_trend(args: Dict[str, Any]) -> Dict[str, Any]:
+    kw = str(args.get("keyword") or "").strip()
+    return {"request": {
+        "marketplace": str(args.get("country") or args.get("marketplace") or "US").upper(),
+        "keyword": kw,
+        "googleProp": "web",
+        "monthly": True,
+    }}
+
+
+def _ss_listing_dist(args: Dict[str, Any]) -> Dict[str, Any]:
+    node = str(
+        args.get("node_id_path") or args.get("nodeIdPath")
+        or args.get("node_id") or args.get("category_id") or ""
+    ).strip()
+    return {"request": {
+        "marketplace": str(args.get("country") or args.get("marketplace") or "US").upper(),
+        "nodeIdPath": node,
+        "newProduct": int(args.get("newProduct") or args.get("new_months") or 6),
+        "topN": int(args.get("topN") or 100),
+    }}
+
+
+def _xydc_related_kws(args: Dict[str, Any]) -> Dict[str, Any]:
+    kw = str(args.get("keyword") or "").strip()
+    return {
+        "keyword": kw,
+        "country": str(args.get("country") or "US").upper(),
+        "page": 1,
+        "pageSize": min(int(args.get("size") or 20), 50),
+        "user_task": f"站外热点证伪：扩展「{kw}」的同形态长尾精确词",
+        "intent_summary": "拉取相关长尾精确词用于宽词/精确词双取证",
+    }
+
+
+def _xydc_single_asin(args: Dict[str, Any]) -> Dict[str, Any]:
+    asin = _first_asin(args)
+    return {
+        "asin": asin,
+        "country": str(args.get("country") or "US").upper(),
+        "user_task": f"逆向找品：核查主品 {asin} 的变体与规格信息",
+        "intent_summary": "查询单个 ASIN 的变体或商品明细用于兼容性核验",
+    }
+
+
+def _xydc_asin_reviews(args: Dict[str, Any]) -> Dict[str, Any]:
+    asin = _first_asin(args)
+    scope = str(args.get("review_scope") or "negative").strip().lower()
+    default_star = "all_stars" if scope == "all" else "critical"
+    out: Dict[str, Any] = {
+        "asin": asin,
+        "country": str(args.get("country") or "US").upper(),
+        "filter_star": str(args.get("filter_star") or default_star),
+        "pages": int(args.get("pages") or 1),
+        "user_task": (
+            f"评论双分母归因：拉取 {asin} 的 1–5 星全样本评论"
+            if scope == "all"
+            else f"逆向找品：排查主品 {asin} 的 1–3 星差评痛点"
+        ),
+        "intent_summary": (
+            "抓取 1–5 星全样本买家评论用于双分母痛点归因与高星保留项核验"
+            if scope == "all"
+            else "抓取 1–3 星买家评论用于识别独立配件切入机会"
+        ),
+    }
+    if args.get("slice_by_stars") is True:
+        out["slice_by_stars"] = True
+    return out
+
+
+def _xydc_asin_trends(args: Dict[str, Any]) -> Dict[str, Any]:
+    asin = _first_asin(args)
+    end = datetime.date.today()
+    start = end - datetime.timedelta(days=int(args.get("days") or 90))
+    return {
+        "asin": asin,
+        "country": str(args.get("country") or "US").upper(),
+        "start_date": str(args.get("start_date") or start.isoformat()),
+        "end_date": str(args.get("end_date") or end.isoformat()),
+        "user_task": f"站外热点证伪：核查直接竞品 {asin} 近 90 天标价与促销变化",
+        "intent_summary": "查询单个 ASIN 的价格、Deal 及优惠券历史趋势",
+    }
+
+
+def _xydc_category_new(args: Dict[str, Any]) -> Dict[str, Any]:
+    out: Dict[str, Any] = {
+        "country": str(args.get("country") or "US").upper(),
+        "categoryId": str(args.get("categoryId") or args.get("category_id") or args.get("node_id") or "").strip(),
+        "resourceId": str(args.get("resourceId") or args.get("resource_id") or "").strip(),
+        "cycleFilter": args.get("cycleFilter") or {"period": "last30days"},
+        "user_task": "站外热点证伪：核验类目新品数量与销量份额",
+        "intent_summary": "拉取同周期新品机会趋势，拦截新品伪蓝海",
+    }
+    return out
+
+
 def _xydc_products(args: Dict[str, Any]) -> Dict[str, Any]:
     """西柚 search_products：和其它西柚工具一样强制 country + user_task/intent_summary。"""
     kw = str(args.get("keyword") or "").strip()
@@ -544,21 +779,41 @@ def _xydc_breakout(args: Dict[str, Any]) -> Dict[str, Any]:
 
 # (数据源, 能力) → 参数构造函数。字段名和形状都不一样时在这里一次性对齐，业务层不用管。
 _ARG_BUILDERS: Dict[Any, Any] = {
+    ("sif", "market.keyword_opportunities"): _sif_opportunities,
+    ("sif", "market.keyword_longtails"): _sif_opportunities,
     ("xydc", "market.keyword_trend"): _xydc_trend,
     ("xydc", "market.keyword_history"): _xydc_trend,
     ("xydc", "market.keyword_info"): _xydc_common,
+    ("xydc", "market.keyword_longtails"): _xydc_related_kws,
     ("xydc", "market.asin_profile"): _xydc_asin,
+    ("xydc", "market.asin_reviews"): _xydc_asin_reviews,
+    ("xydc", "market.asin_variations"): _xydc_single_asin,
+    ("xydc", "market.asin_price_history"): _xydc_asin_trends,
     ("xydc", "market.asin_traffic"): _xydc_asin,
     ("xydc", "market.asin_keywords"): _xydc_asin,
     ("xydc", "market.product_detail"): _xydc_asin,
     ("xydc", "market.product_search"): _xydc_products,
+    ("xydc", "market.category_new_releases"): _xydc_category_new,
     ("xydc", "radar.potential_products"): _xydc_breakout,
+    ("sorftime", "market.keyword_longtails"): _sorftime_keyword_extends,
+    ("sorftime", "market.asin_price_history"): _sorftime_price_trend,
+    ("sorftime", "market.asin_reviews"): _sorftime_reviews,
+    ("sorftime", "market.related_exposure"): _sorftime_asin_only,
+    ("sorftime", "market.asin_variations"): _sorftime_variations,
+    ("sorftime", "market.asin_content"): _sorftime_asin_only,
     ("sorftime", "radar.tiktok_trending"): _sorftime_tiktok,
     ("sorftime", "radar.temu_trending"): _sorftime_temu,
     ("sorftime", "radar.walmart_trending"): _sorftime_walmart,
     ("sorftime", "radar.potential_products"): _sorftime_potential,
     ("sellersprite", "market.keyword_info"): _ss_keyword,
+    ("sellersprite", "market.keyword_longtails"): _ss_keyword_miner,
     ("sellersprite", "market.asin_keywords"): _ss_asin,
+    ("sellersprite", "market.asin_reviews"): _ss_reviews,
+    ("sellersprite", "market.related_exposure"): _ss_competitor,
+    ("sellersprite", "market.asin_content"): _ss_flat_asin,
+    ("sellersprite", "market.asin_price_history"): _ss_keepa,
+    ("sellersprite", "market.category_new_releases"): _ss_listing_dist,
+    ("sellersprite", "market.google_trend"): _ss_google_trend,
     ("sellersprite", "market.product_search"): _ss_products,
 }
 
@@ -793,15 +1048,33 @@ class ConnectorRegistry:
         self._bound()
         conn = _BY_ID.get(connector_id)
         if not conn or not conn.server_id:
-            return {"id": connector_id, "connected": False, "error": "未发现该 MCP 服务器配置",
+            return {"id": connector_id, "configured": False, "connected": False,
+                    "error": "未发现该 MCP 服务器配置",
                     "checked_at": datetime.datetime.now().isoformat(timespec="seconds")}
+        spec = mcp_client_pool.registry.get(conn.server_id) or {}
+        imported_from = spec.get("imported_from")
+        if settings.LOCAL_OFFLINE:
+            health: Dict[str, Any] = {
+                "id": connector_id,
+                "server_id": conn.server_id,
+                "transport": conn.transport,
+                "configured": True,
+                "imported_from": imported_from,
+                "connected": False,
+                "offline_isolated": True,
+                "error": "内测版已启用离线隔离，未发起真实外网或本地程序探活；该数据源配置副本已同步并绑定。",
+                "checked_at": datetime.datetime.now().isoformat(timespec="seconds"),
+            }
+            self._tools_cache[connector_id] = {"at": time.time(), "health": health}
+            return health
         cached = self._tools_cache.get(connector_id)
         if cached and not force and time.time() - cached["at"] < _HEALTH_TTL:
             return cached["health"]
         started = time.perf_counter()
-        health: Dict[str, Any] = {"id": connector_id, "server_id": conn.server_id,
-                                  "transport": conn.transport,
-                                  "checked_at": datetime.datetime.now().isoformat(timespec="seconds")}
+        health = {"id": connector_id, "server_id": conn.server_id,
+                  "transport": conn.transport, "configured": True,
+                  "imported_from": imported_from,
+                  "checked_at": datetime.datetime.now().isoformat(timespec="seconds")}
         try:
             client = mcp_client_pool.get_client(conn.server_id)
             tools = await client.list_tools()
@@ -823,7 +1096,15 @@ class ConnectorRegistry:
                 except Exception:
                     health["runtime"] = {"state": "unknown"}
         except Exception as exc:
-            health.update({"connected": False, "error": redact(str(exc) or type(exc).__name__)[:300]})
+            err_msg = redact(str(exc) or type(exc).__name__)[:300]
+            if "本机内测已停用" in err_msg:
+                health.update({
+                    "connected": False,
+                    "offline_isolated": True,
+                    "error": "内测版已启用离线隔离，未发起真实外网或本地程序探活；该数据源配置副本已同步并绑定。",
+                })
+            else:
+                health.update({"connected": False, "error": err_msg})
         self._tools_cache[connector_id] = {"at": time.time(), "health": health}
         return health
 
@@ -854,6 +1135,10 @@ class ConnectorRegistry:
             return cached["quota"]
         if not conn or not conn.server_id or not conn.quota_tool:
             return {"id": connector_id, "supported": False}
+        if settings.LOCAL_OFFLINE:
+            quota = {"id": connector_id, "supported": True, "offline_isolated": True, "error": "内测离线未查额度"}
+            self._quota_cache[connector_id] = {"at": time.time(), "quota": quota}
+            return quota
         try:
             raw = await self._call_tool(conn.server_id, conn.quota_tool, {}, timeout=20)
             quota = _parse_quota(conn.quota_parser, raw)

@@ -1797,6 +1797,822 @@ def _v4_launcher_port_guard():
     _asyncio.run(_test_lc())
 
 
+@check("P0 进化 M1：统一状态枚举、参数化线索、VOC 定档修复与观察态不改判主结论")
+def _p0_m1_foundation_and_voc_fix():
+    import json
+    from unittest.mock import patch
+    from app.core import evidence_state as ev
+    from app.service.selection_engine import SelectionEngine
+
+    # 1) window_falsified 缺 falsified_hypothesis 时自动退回 pending_verification
+    rec = ev.build_state_record(ev.WINDOW_FALSIFIED, reason="测试无假设证伪")
+    assert rec["state"] == ev.PENDING_VERIFICATION and "falsified_hypothesis" in rec["missing_fields"], rec
+    sup = ev.build_state_record(ev.EVIDENCE_SUPPORTED, reason="证据齐全")
+    assert sup["can_enter_next_gate"] is True and sup["execution_approved"] is False, sup
+
+    # 2) 参数化线索携带完整口径元数据且 editable=True
+    hints = ev.default_parameterized_hints(site="US", category="pet")
+    for k in ("monthly_sales_prune_max", "new_180d_listing_share_min", "new_90d_listing_share_min", "amazon_retail_share_max"):
+        h = hints[k]
+        assert h["editable"] is True and h["denominator_name"] and h["source_ref"] and h["sampled_at"], h
+
+    # 3) XP-37 宽词 vs 精确词双取证拦截
+    dual = ev.check_broad_vs_exact_demand(
+        broad_term="fridge organizer", broad_volume=160278, broad_trend_pct=8.0,
+        exact_term="slim soda can dispenser", exact_volume=2688, exact_trend_pct=-42.0,
+    )
+    assert dual["state"] == ev.EVIDENCE_CONFLICT and dual["broad_proxy_blocked"] is True, dual
+
+    # 4) VOC _verdict_brief 保留 decision_mode="voc"，不覆盖为 gates
+    brief = SelectionEngine._verdict_brief({
+        "verdict": "做", "tier": "gates", "points": 78, "reason": "ok",
+        "confidence": 80, "confidence_level": "高", "data_coverage": 0.9,
+        "hard_blockers": [], "axes": {}, "decision_mode": "voc",
+        "gate": {"mode": "voc", "method": "社媒 VOC 前导选品（三重验证）", "conclusion": "做", "reason": "三门全过", "gates": []},
+    })
+    assert brief["decision_mode"] == "voc" and brief["gate"]["mode"] == "voc", brief
+
+    # 5) rescore() 与 finalize_decision() 正确处理 mode="voc" 且兼容无 shadow_observations 的旧 verdict.json
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp) / "SEL-VOC-1"
+        d.mkdir()
+        (d / "facts.json").write_text(json.dumps({
+            "facts": {
+                "voc_lead": {"ok": True, "mentions": 120, "trend_pct": 12.0, "pain_rate": 0.30, "top_pain_pct": 30.0, "top_pain_name": "挑食"},
+                "search_volume_weekly": 5000, "search_volume_trend_pct": 20.0, "top3_click_share": 0.25,
+                "median_reviews": 100, "young_listing_share": 0.35, "avg_price_usd": 25.0,
+                "natural_share": 0.45, "supply_offers": 10, "supply_moq_min": 50,
+                "sale_price_usd": 25.0, "purchase_cost_usd": 4.0, "freight_usd": 1.5,
+                "fba_fee_usd": 4.5, "referral_fee_usd": 3.75, "gross_margin_pct": 45.0,
+                "ip_findings_count": 0,
+            },
+            "evidence_ratio": 0.9,
+        }), encoding="utf-8")
+        # 模拟旧版 verdict.json（不含 shadow_observations 键）
+        (d / "verdict.json").write_text(json.dumps({"verdict": {"verdict": "暂缓"}, "rules": []}), encoding="utf-8")
+        from app.model.domain import SelectionTask, WorkflowType, TaskStatus
+        task = SelectionTask(
+            task_id="SEL-VOC-1", workflow_type=WorkflowType.BLUE_OCEAN_VOC, title="dog topper",
+            target_market="US", status=TaskStatus.COMPLETED, progress=100,
+            created_at="2026-12-25T00:00:00", updated_at="2026-12-25T00:00:00",
+            run_dir=str(d), method_pack_id="voc-reddit-lead", parameters={},
+        )
+        eng = SelectionEngine()
+        with patch("app.service.selection_engine.task_repository.get_task", return_value=task), \
+             patch("app.service.selection_engine.task_repository.save_task"):
+            rescored = eng.rescore("SEL-VOC-1", "voc-reddit-lead")
+            assert rescored["decision_mode"] == "voc" and rescored["verdict"] == "暂缓" and "历史记录" in rescored["reason"], rescored
+            fin = eng.finalize_decision("SEL-VOC-1", {"ip_reviewed": True})
+            assert fin["verdict"]["decision_mode"] == "voc" and fin["verdict"]["verdict"] == "暂缓" and "历史记录" in fin["verdict"]["reason"], fin
+            saved_v = json.loads((d / "verdict.json").read_text(encoding="utf-8"))
+            assert isinstance(saved_v.get("shadow_observations"), list), saved_v
+
+            # 补齐合成精算后，同一套 VOC 证据仍应通过，防止一律暂缓。
+            from app.service.selection_engine import _Run
+            from app.core import rules as profit_rules
+            saved = json.loads((d / "facts.json").read_text())
+            sim = _Run(task)
+            sim.params.update(sale_price_usd=25, purchase_price_cny=28, cny_usd_rate=7,
+                              freight_usd=1.5, fba_fee_usd=4.5)
+            saved["facts"].update(eng._economics(sim, {}, profit_rules.thresholds())["facts"])
+            (d / "facts.json").write_text(json.dumps(saved))
+            assert eng.rescore("SEL-VOC-1", "voc-reddit-lead")["verdict"] == "做"
+            assert eng.finalize_decision("SEL-VOC-1", {"ip_reviewed": True})["verdict"]["verdict"] == "做"
+
+
+@check("P0 进化 M2：新品双份额、热点证伪、人工零额度重算、旧雷达快照兼容与试用次数隔离")
+def _p0_m2_hotspot_verify_and_compat():
+    import json
+    from unittest.mock import patch
+    from fastapi.testclient import TestClient
+    from main import app
+    from app.core import facts as F, hotspot_verify as hv, license as lic
+    from app.service import hotspot_verify_service as hvs_mod, radar_service as rs_mod
+
+    # 1) facts.peer_metrics 零额外调用算出 90/180 天双份额 + 自营占比 + 缺上架天数告警
+    rows = [
+        {"asin": "A1", "price": 25.0, "reviews": 15, "monthly_orders": 20, "listed_age_days": 60, "brand": "NewB1"},
+        {"asin": "A2", "price": 25.0, "reviews": 20, "monthly_orders": 30, "listed_age_days": 120, "brand": "NewB2"},
+        {"asin": "A3", "price": 30.0, "reviews": 800, "monthly_orders": 500, "listed_age_days": 600, "brand": "Amazon Basics"},
+        {"asin": "A4", "price": 28.0, "reviews": 400, "monthly_orders": 450, "listed_age_days": 500, "brand": "OldB"},
+    ]
+    pm = F.peer_metrics(rows)
+    assert pm["new_release_has_age_data"] is True and pm["new_180d_listing_share"] == 0.5 and pm["new_180d_sales_share"] == 0.05, pm
+    assert pm["amazon_retail_share"] == 0.5 and pm["amazon_retail_top_revenue_usd"] == 15000.0, pm
+    pm_no_age = F.peer_metrics([{"asin": "X1", "monthly_orders": 100, "listed_age_days": None}])
+    assert pm_no_age["new_release_age_missing"] is True, pm_no_age
+
+    # 2) 纯传播热度（无购买意图）仅停留在 lead
+    media_only = hv.evaluate_hotspot({
+        "site": "US", "platform": "tiktok_shop", "title_zh": "网红解压灯",
+        "keyword_broad": "desk lamp", "keyword_exact": "aesthetic cloud lamp",
+        "offsite": {"posts": [{"post_id": "v1", "creator_id": "c1", "likes": 50000, "views": 1000000, "buyer_intent_comments": 0, "text": "viral unboxing fyp"}]},
+        "onsite": {"broad_volume_weekly": 10000, "exact_volume_weekly": 1200, "exact_trend_pct": 10.0, "top3_click_share": 0.30,
+                   "curve": {"region": "US", "years_covered": 2, "amazon_direction": "up", "raw_curve_rerun": True}},
+    })
+    assert media_only["state"] == "lead" and media_only["can_enter_next_gate"] is False, media_only
+
+    # 3) API 端到端：verify + manual-evidence 零额度重算 + 旧快照左连接 + 试用不扣 30 次 + 到期可读
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        old_snap = {
+            "snapshot_id": "RAD-OLD", "site": "US", "fetched_at": "2026-12-01T08:00:00",
+            "cost_tier": {"tier": "light", "label": "轻量极速", "estimated_seconds": "3-6s"},
+            "channel_statuses": [], "aba_keywords": [], "mcp_items": [],
+            "product_signals": [{
+                "id": "sig_legacy_01", "site": "US", "track": "free_skill",
+                "platform_id": "tiktok_shop", "platform_label": "TikTok",
+                "title_zh": "旧快照商品", "keyword_market": "old item", "keyword_en": "old item", "keyword_zh": "旧品",
+                "summary": "viral video", "metrics": {}, "source_url": "", "published_at": "2026-12-01",
+                "recommended_pack_id": "starsky-s1-quick",
+            }],
+        }
+        (root / "radar" / "US").mkdir(parents=True)
+        (root / "radar" / "US" / "latest.json").write_text(json.dumps(old_snap), encoding="utf-8")
+
+        client = TestClient(app)
+        with patch.object(rs_mod, "RADAR_DIR", root / "radar"), \
+             patch.object(hvs_mod, "VERIFY_DIR", root / "verifications"), \
+             patch.object(hvs_mod, "INDEX_PATH", root / "verifications" / "index.json"), \
+             patch.object(lic, "require_active") as req_act, \
+             patch.object(lic, "consume_run") as cons_run:
+            r1 = client.post("/api/v1/radar/verify", json={
+                "site": "US", "signal_id": "sig_legacy_01", "platform": "tiktok_shop",
+                "title_zh": "旧快照商品", "keyword_broad": "organizer", "keyword_exact": "old item organizer",
+                "use_mcp": False,
+                "onsite": {"broad_volume_weekly": 5000, "exact_volume_weekly": 200, "exact_trend_pct": -25.0},
+            })
+            assert r1.status_code == 200 and r1.json()["state"] == "window_falsified", r1.text
+            vid = r1.json()["id"]
+            r2 = client.patch(f"/api/v1/radar/verifications/{vid}/manual-evidence", json={
+                "manual_evidence": {"creator_dedup_key": "@maker1", "buyer_intent_comments": 8, "profit_verified": True}
+            })
+            assert r2.status_code == 200 and r2.json()["offsite_chain"]["buyer_intent_comments"] >= 8, r2.text
+            assert req_act.call_count == 2 and cons_run.call_count == 0
+            # 旧雷达快照读取自动左连接 verification 且不破坏原文件
+            latest = client.get("/api/v1/radar/latest?site=US").json()
+            sig0 = latest["product_signals"][0]
+            assert sig0["verification"]["id"] == vid and sig0["signal_tag"]["kind"] in ("media_propagation", "buyer_intent"), sig0
+            assert "verification" not in json.loads((root / "radar" / "US" / "latest.json").read_text(encoding="utf-8"))["product_signals"][0]
+            # 只读列表不受授权到期拦截
+            assert client.get("/api/v1/radar/verifications?site=US").status_code == 200
+
+
+@check("P0 进化 M3/M4：逆向找品4支线、六道门兼容性观察、8/8 离线回放全过与发布包隔离")
+def _p0_m3_m4_reverse_replay_and_release():
+    import importlib.util
+    from unittest.mock import patch
+    from fastapi.testclient import TestClient
+    from main import app
+    from app.core import license as lic, six_gates as hk
+    from app.service import reverse_discovery_service as rds_mod
+
+    # 1) 六道门对 compat_pending 生成人工核验待办，不影响无此字段的旧任务
+    facts = {"sale_price_usd": 29.99, "fba_fee_usd": 5, "search_volume_trend_pct": 5}
+    full = {"ip_reviewed": True, "max_loss_ok": True, "product_reason": "兼容防晃垫圈",
+            "purchase_price_cny": 10, "head_sales": 3000, "target_orders": 300, "compat_pending": True}
+    g = hk.from_facts(facts, full)
+    assert g["compat_pending"] is True and any("物理兼容性" in t for t in g["todo"]), g["todo"]
+
+    # 2) 逆向找品 API 权限与试用不扣次 + PATCH 零额度重算
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        client = TestClient(app)
+        with patch.object(rds_mod, "REVERSE_DIR", root / "rev"), \
+             patch.object(rds_mod, "INDEX_PATH", root / "rev" / "index.json"), \
+             patch.object(lic, "require_active") as req_act, \
+             patch.object(lic, "consume_run") as cons_run:
+            r1 = client.post("/api/v1/reverse-discovery/run", json={
+                "branch": "xp19_accessory", "site": "US", "task": "庭院伞孔位垫圈",
+                "anchor_asins": ["B0A1", "B0A2"], "use_mcp": False,
+                "related_exposures": {
+                    "B0A1": [{"asin": "B0ACC1", "title": "Silicone Ring"}],
+                    "B0A2": [{"asin": "B0ACC1", "title": "Silicone Ring"}],
+                },
+                "compatibility_specs": [{"interface": "孔径", "spec_range": "2 in", "verified": False}],
+                "sales_verified": False,
+            })
+            assert r1.status_code == 200 and r1.json()["state"] == "pending_verification", r1.text
+            sid = r1.json()["id"]
+            cid = r1.json()["candidates"][0]["id"]
+            r2 = client.patch(f"/api/v1/reverse-discovery/sessions/{sid}/items/{cid}", json={
+                "compatibility_specs": [{"interface": "孔径", "spec_range": "2 in", "verified": True, "source": "实测"}],
+                "sales_verified": True,
+            })
+            assert r2.status_code == 200 and r2.json()["state"] == "evidence_supported" and r2.json()["execution_approved"] is False, r2.text
+            assert req_act.call_count == 2 and cons_run.call_count == 0
+            assert client.get("/api/v1/reverse-discovery/sessions").status_code == 200
+
+    # 3) 离线回放（P0-1 + P0-2 + P0-3 全量 11/11）必须全部通过（买家发布包不含开发态 fixtures 时自动跳过）
+    root_dir = Path(__file__).resolve().parents[1]
+    replay_path = root_dir / "backend" / "scripts" / "replay_eval.py"
+    if (root_dir / "backend" / "fixtures" / "replay").is_dir() and replay_path.is_file():
+        spec = importlib.util.spec_from_file_location("p0_replay_eval", replay_path)
+        rmod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(rmod)
+        passed, total, rows = rmod.run_suite("all")
+        assert total == 11 and passed == 11, [(r["fixture_id"], r["ok"], r["message"]) for r in rows if not r["ok"]]
+
+    # 4) 发布包隔离校验：backend/fixtures/replay/ 绝不进入 mac/windows 发布包
+    pkg_path = root_dir / "tools" / "package_release.py"
+    if pkg_path.is_file():
+        spec2 = importlib.util.spec_from_file_location("p0_pkg_rel", pkg_path)
+        pmod = importlib.util.module_from_spec(spec2)
+        spec2.loader.exec_module(pmod)
+        for target in ("mac", "windows"):
+            packed = [p.as_posix() for p in pmod.collect(target)]
+            assert not any("backend/fixtures" in x for x in packed), f"{target} 发布包混入 replay fixtures"
+
+
+@check("P0 实盘对齐：US MCP 参数适配与 8 项真实返回结构解析回归")
+def _p0_live_us_mcp_alignment():
+    import asyncio
+    from unittest.mock import patch
+    from app.core import connectors as conn_mod, facts as facts_mod
+    from app.core.connectors import CapabilityResult
+    from app.service import hotspot_verify_service as hv_svc_mod
+
+    # 1) 参数适配契约（按真实 MCP Tool Schema 校验，防回归）
+    sif_lt = conn_mod._adapt_args(conn_mod._BY_ID["sif"], "market.keyword_longtails", {"keyword": "dog food topper", "country": "US"})
+    assert sif_lt["keyword_root"] == "dog food topper" and "keyword" not in sif_lt and sif_lt["country"] == "US", sif_lt
+
+    st_lt = conn_mod._adapt_args(conn_mod._BY_ID["sorftime"], "market.keyword_longtails", {"keyword": "dog food topper", "country": "US"})
+    assert st_lt["keyword_support_site"] == "US" and st_lt["page"] == 1, st_lt
+    st_rv = conn_mod._adapt_args(conn_mod._BY_ID["sorftime"], "market.asin_reviews", {"asin": "B0DEMO0001", "country": "US"})
+    assert st_rv["amz_site"] == "US" and st_rv["page"] == 1 and st_rv["review_type"] == "Negative", st_rv
+    st_pt = conn_mod._adapt_args(conn_mod._BY_ID["sorftime"], "market.asin_price_history", {"asin": "B0DEMO0001", "country": "US"})
+    assert st_pt["type"] == "Price" and st_pt["period"] == "Monthly", st_pt
+
+    ss_keepa = conn_mod._adapt_args(conn_mod._BY_ID["sellersprite"], "market.asin_price_history", {"asin": "B0DEMO0001", "country": "US"})
+    assert "request" not in ss_keepa and ss_keepa["marketplace"] == "US" and ss_keepa["asin"] == "B0DEMO0001" and ss_keepa["dailyLatest"] is True, ss_keepa
+    ss_rev = conn_mod._adapt_args(conn_mod._BY_ID["sellersprite"], "market.asin_reviews", {"asin": "B0DEMO0001", "country": "US"})
+    assert "request" not in ss_rev and ss_rev["starList"] == [1, 2, 3], ss_rev
+    ss_comp = conn_mod._adapt_args(conn_mod._BY_ID["sellersprite"], "market.related_exposure", {"asin": "B0DEMO0001", "country": "US"})
+    assert "request" not in ss_comp and ss_comp["asin"] == "B0DEMO0001", ss_comp
+    ss_det = conn_mod._adapt_args(conn_mod._BY_ID["sellersprite"], "market.asin_content", {"asin": "B0DEMO0001", "country": "US"})
+    assert "request" not in ss_det and ss_det["asin"] == "B0DEMO0001", ss_det
+    ss_nr = conn_mod._adapt_args(conn_mod._BY_ID["sellersprite"], "market.category_new_releases", {"node_id_path": "1:2:3", "country": "US"})
+    assert ss_nr["request"]["nodeIdPath"] == "1:2:3" and ss_nr["request"]["marketplace"] == "US", ss_nr
+    ss_gt = conn_mod._adapt_args(conn_mod._BY_ID["sellersprite"], "market.google_trend", {"keyword": "dog food topper", "country": "US"})
+    assert ss_gt["request"]["googleProp"] == "web" and ss_gt["request"]["monthly"] is True, ss_gt
+    assert conn_mod.CAPABILITY_ROUTES["market.category_new_releases"][0] == "sellersprite"
+
+    xy_tr = conn_mod._adapt_args(conn_mod._BY_ID["xydc"], "market.asin_price_history", {"asin": "B0DEMO0001", "country": "US"})
+    assert xy_tr["asin"] == "B0DEMO0001" and "asins" not in xy_tr and xy_tr.get("start_date") and xy_tr.get("end_date"), xy_tr
+    xy_rv = conn_mod._adapt_args(conn_mod._BY_ID["xydc"], "market.asin_reviews", {"asin": "B0DEMO0001", "country": "US"})
+    assert xy_rv["asin"] == "B0DEMO0001" and xy_rv["filter_star"] == "critical", xy_rv
+
+    # 2) 卖家精灵 competitor_lookup 真实结构（fulfillment=AMZ + sellerName=Amazon + nodeIdPath + HTML 实体）
+    ps_rows = facts_mod.screen_rows({"data": {"items": [
+        {"asin": "B0DEMO0001", "brand": "Brand &amp; Co", "title": "Pet &amp; Dog Topper", "units": 5000,
+         "price": 19.99, "rating": 4.6, "ratings": 1200, "availableDate": 1560902400000,
+         "fulfillment": "AMZ", "sellerName": "Amazon", "nodeIdPath": "10:20:30"},
+        {"asin": "B0DEMO0002", "brand": "IndiePet", "title": "New Topper", "units": 500,
+         "price": 14.99, "rating": 4.4, "ratings": 20, "availableDate": 1790000000000,
+         "fulfillment": "FBA", "sellerName": "IndieStore", "nodeIdPath": "10:20:30"},
+    ]}}, "sellersprite")
+    assert ps_rows[0]["brand"] == "Brand & Co" and ps_rows[0]["is_amazon_retail"] is True and ps_rows[0]["node_id_path"] == "10:20:30", ps_rows[0]
+    pm = facts_mod.peer_metrics(ps_rows)
+    assert pm["amazon_retail_share"] > 0.8 and pm["amazon_retail_top_revenue_usd"] > 50000, pm
+
+    # 3) SIF market_screen_keyword_opportunities：跳过 not_indexed，保留 90d/点击份额/CVR/CPC
+    lt = facts_mod.parse_longtail_keywords({"keywords": [
+        {"keyword": "unindexed term", "search_volume": None, "data_status": "not_indexed"},
+        {"keyword": "dog food toppers", "search_volume": 8273, "search_volume_90d": 122631,
+         "click_share_top3": 0.1795, "conversion_share_top3": 0.102, "cvr": 0.203, "cpc": 1.71, "data_status": "indexed"},
+    ]}, "sif", limit=1)
+    assert len(lt) == 1 and lt[0]["keyword"] == "dog food toppers" and lt[0]["volume_90d"] == 122631.0 and lt[0]["cpc"] == 1.71, lt
+
+    # 4) 卖家精灵 keepa_info 嵌套时间序列
+    ph = facts_mod.parse_price_history({"code": "OK", "data": {
+        "buyBox": [{"timePoint": 1785166800000, "value": 7.87}, {"timePoint": 1794228180000, "value": 9.98}, {"timePoint": 1785252000000, "value": 10.99}],
+        "priceList": [{"timePoint": 1785166800000, "value": 10.24}],
+        "dealPrice": [],
+    }}, "sellersprite")
+    assert ph["ok"] is True and ph["points"] == 3 and ph["median_price"] == 9.98 and ph["list_price_median"] == 10.24, ph
+
+    # 5) 卖家精灵 market_listing_date_distribution 类目上架分布双份额
+    nr = facts_mod.parse_category_new_releases({"code": "OK", "data": [
+        {"label": "1个月", "products": 1, "units": 356, "unitsRatio": 0.0011},
+        {"label": "3个月", "products": 3, "units": 3135, "unitsRatio": 0.0094},
+        {"label": "半年", "products": 6, "units": 10733, "unitsRatio": 0.0323},
+        {"label": "3年以上", "products": 90, "units": 318123, "unitsRatio": 0.9572},
+    ]}, "sellersprite")
+    assert nr["ok"] is True and nr["total_listings"] == 100 and nr["new_90d_listing_share"] == 0.04 and nr["new_180d_listing_share"] == 0.1 and nr["new_180d_sales_share"] == 0.0428, nr
+
+    # 6) 卖家精灵 google_trend 13位毫秒时间戳 → 正确计算覆盖年数（绝不是 61 年）
+    gt = facts_mod.parse_google_trend({"code": "OK", "data": {"items": [
+        {"time": 1632009600000, "value": 2},   # 2021
+        {"time": 1663459200000, "value": 3},   # 2022
+        {"time": 1694908800000, "value": 4},   # 2023
+        {"time": 1726963200000, "value": 5},   # 2024
+        {"time": 1758412800000, "value": 12},  # 2025
+        {"time": 1789862400000, "value": 20},  # 2026
+    ]}})
+    assert gt["ok"] is True and gt["years_covered"] == 6 and gt["direction"] == "up" and gt["year_range"] == "2021-2026", gt
+
+    # 7) Sorftime product_reviews (variant_asin)、related_product_exposure (organic/ad host_asin)、
+    #    product_variations (property + sales_volume=-1)、product_content (HTML description + JSON alternating product_info)
+    rvs = facts_mod.parse_asin_reviews({"data": [
+        {"variant_asin": "B0CHILD001", "variant_attribute": "Size=7oz", "star_rating": 2.0,
+         "title": "Bag leaks", "content": "Zipper seal does not close properly.", "review_date": "20260110", "is_vp": True}
+    ]}, "sorftime", fallback_asin="B0ANCHOR01")
+    assert len(rvs) == 1 and rvs[0]["asin"] == "B0CHILD001" and rvs[0]["anchor_asin"] == "B0ANCHOR01" and rvs[0]["rating"] == 2.0, rvs
+
+    rels = facts_mod.parse_related_exposure({"data": [
+        {"asin": "B0ANCHOR01", "title": "Self Variant 1",
+         "organic": [{"host_asin": "B0HOST0001", "page_position": "Top"}],
+         "ad": [{"host_asin": "B0HOST0002", "page_position": "Middle"}]},
+        {"asin": "B0CHILD001", "title": "Self Variant 2",
+         "organic": [], "ad": [{"host_asin": "B0HOST0002", "page_position": "Top"}, {"host_asin": "B0ANCHOR01", "page_position": "Top"}]},
+    ]}, "sorftime")
+    assert [x["asin"] for x in rels] == ["B0HOST0001", "B0HOST0002"] and rels[0]["exposure_types"] == ["organic"] and rels[1]["exposure_hits"] == 2, rels
+
+    vars_out = facts_mod.parse_asin_variations({"data": [
+        {"asin": "B0CHILD001", "property": "Flavor Name:Beef,Set name:7 Ounce,Size:7 Ounce (Pack of 1)", "sales_volume": 10000},
+        {"asin": "B0CHILD002", "property": "Flavor Name:Lamb,Size:3.5 Ounce", "sales_volume": -1},
+    ]}, "sorftime")
+    assert vars_out[0]["size"] == "7 Ounce (Pack of 1)" and vars_out[0]["color"] == "Beef" and vars_out[0]["monthly_orders"] == 10000.0, vars_out[0]
+    assert vars_out[1]["monthly_orders"] is None, vars_out[1]
+
+    ac = facts_mod.parse_asin_content({"data": {
+        "asin": "B0ANCHOR01",
+        "description": "Bullet one text.<br>Bullet two <b>bold</b> text.",
+        "property": "[\"Brand\",\"Demo &amp; Co\",\"Item Form\",\"Powder\"]",
+        "product_info": "[\"Brand Name\",\"Demo & Co\",\"Item Weight\",\"7 ounces\",\"Product Dimensions\",\"2.4 x 8.9 x 9.8 inches; 7 ounces\"]",
+        "save_label": "Save 10%",
+    }}, "sorftime")
+    assert ac["ok"] is True and ac["brand"] == "Demo & Co" and len(ac["bullets"]) == 2 and "2.4 x 8.9 x 9.8 inches" in ac["labeled_dimensions"] and ac["weight"] == "7 ounces", ac
+
+    # 8) Google Trends 报错/无权限时优雅降级为 pending_verification 不崩溃
+    async def _fail_gt(cap, args, **kwargs):
+        if cap == "market.google_trend":
+            return CapabilityResult(capability=cap, ok=False, connector="sellersprite", error="permission denied")
+        return CapabilityResult(capability=cap, ok=False, error="offline")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        p = Path(tmp)
+        with patch.object(hv_svc_mod, "VERIFY_DIR", p / "v"), \
+             patch.object(hv_svc_mod, "INDEX_PATH", p / "v" / "index.json"), \
+             patch.object(hv_svc_mod.connector_registry, "call", side_effect=_fail_gt):
+            rec = asyncio.run(hv_svc_mod.hotspot_verify_service.verify({
+                "site": "US", "platform": "tiktok", "title_zh": "测试降级热点",
+                "keyword_exact": "dog food topper", "use_mcp": True,
+            }))
+            assert rec["state"] == "pending_verification" and any(t["capability"] == "market.google_trend" and not t["ok"] for t in rec["mcp_trace"]), rec
+
+
+def _p0_3_prd_sampling_full_regression():
+    import importlib.util
+    import json as _json
+    import yaml as _yaml
+    from unittest.mock import patch
+    from fastapi.testclient import TestClient
+    from main import app
+    from app.core import (
+        compliance_checklist as cc_mod,
+        connectors as conn_mod,
+        cost_engine as ce_mod,
+        factory_score as fs_mod,
+        license as lic,
+        micro_innovation as mi_mod,
+        report_html as rh_mod,
+        sampling_prd as sp_mod,
+    )
+    from app.core.config import settings as cfg_settings
+    from app.model.domain import SelectionTask, TaskStatus, WorkflowType
+    from app.service import sampling_prd_service as sps_mod
+    from app.service.starsky_export_service import starsky_export_service
+
+    # 1) 评论双分母归因：伪高频(2/7=28.6% vs 2/382=0.52%)、缺原评论ID、跨变体未标归属一律禁晋级
+    rev = mi_mod.evaluate_review_dual_denom({
+        "site": "US",
+        "ontology": {
+            "product_identity": "停机坪", "core_task": "起降防尘", "target_user": "飞手",
+            "usage_scene": "草地", "structure_slots": ["拉链", "配重圈"], "failure_boundaries": ["掀翻"],
+        },
+        "all_valid_denominator": 382,
+        "neg_denominator": 7,
+        "neg_denominator_scope": "1-2星",
+        "pain_points": [
+            {"pain_id": "P1", "title": "拉链卡齿", "issue_count": 2, "evidence_review_ids": ["R1", "R2"]},
+            {"pain_id": "P2", "title": "无原评论ID", "issue_count": 20, "all_valid_denominator": 382, "neg_denominator": 30},
+            {"pain_id": "P3", "title": "跨变体未标", "issue_count": 20, "all_valid_denominator": 382, "neg_denominator": 30,
+             "evidence_review_ids": ["R3"], "cross_variant_merged": True, "variant_attribution_labeled": False},
+        ],
+    })
+    assert rev["state"] == "pending_verification" and rev["supported_pain_count"] == 0, rev
+    assert rev["pseudo_high_freq_count"] == 1 and rev["pain_points"][0]["pseudo_high_freq_intercepted"] is True, rev["pain_points"][0]
+    assert all(not p["can_promote"] for p in rev["pain_points"]), rev["pain_points"]
+
+    # 2) 伪空位拦截（4类）+ 功能叠加 0 项复核 + 四维空泛词拦截 + 32/24/24/10/10 可编辑线索 + 跨表冲突
+    gap = mi_mod.evaluate_gap_matrix({
+        "direct_competitor_count": 50,
+        "gap_candidates": [
+            {"gap_id": "G1", "title": "堆容量加大一倍", "demand_strength": "strong", "supply_coverage_ratio": 0.1},
+            {"gap_id": "G2", "title": "孔板墙跨使用面照搬", "demand_strength": "medium", "supply_coverage_ratio": 0.1, "cross_surface": True},
+            {"gap_id": "G3", "title": "纯换色新配色", "demand_strength": "medium", "supply_coverage_ratio": 0.1, "color_only": True},
+            {"gap_id": "G4", "title": "盲目堆配件送一堆赠品", "demand_strength": "medium", "supply_coverage_ratio": 0.1},
+            {"gap_id": "G5", "title": "叠加蓝牙音箱功能", "demand_strength": "medium", "supply_coverage_ratio": 0.05,
+             "is_feature_stacking": True, "independent_review_evidence_count": 0},
+        ],
+    }, rev)
+    assert len(gap["true_gaps"]) == 0 and len(gap["pseudo_gap_interceptions"]) == 4, gap
+    assert len(gap["expand_product_observations"]) == 1 and len(gap["cmf_merged_items"]) == 1, gap
+    assert gap["feature_stacking_zero_review"]["passed"] is False and gap["feature_stacking_zero_review"]["flagged_count"] == 1, gap
+
+    acts = mi_mod.evaluate_sampling_actions({
+        "sampling_actions": [
+            {"action_id": "A1", "title": "更耐用更高品质升级版", "part_role": "外壳", "form_action": "升级版"},
+        ],
+    }, rev, gap)
+    assert len(acts["vague_intercepted"]) == 1 and not acts["ready_actions"], acts
+    assert sum(int(h["value"]) for h in acts["weight_hints"]) == 100 and all(h["editable"] for h in acts["weight_hints"]), acts["weight_hints"]
+
+    trace_conflict = mi_mod.evaluate_traceability_prd({
+        "version_lock": {
+            "config_version": "v1",
+            "cross_table_configs": {
+                "spec": {"config_version": "v1", "target_price_usd": 29.99},
+                "profit": {"config_version": "v2", "target_price_usd": 34.99},
+            },
+        },
+    }, rev, acts)
+    assert trace_conflict["state"] == "evidence_conflict" and trace_conflict["version_lock"]["cross_table_mismatch"] is True, trace_conflict
+
+    # 3) 独立双闸口与 83.3% 总表通过率一票否决反例（严禁冲抵）
+    ga_veto = sp_mod.evaluate_gate_a_sample_experience({
+        "sample_received": True,
+        "total_check_items": 6,
+        "passed_check_items": 5,
+        "defects": [
+            {"defect_id": "D1", "category": "功能", "severity": "unacceptable", "status": "open", "description": "满载侧板下垂 5mm"},
+        ],
+        "pain_ab_tests": [{"pain_id": "P01", "passed": True}],
+        "high_star_retention_checks": [{"value": "快装", "preserved": True}],
+    })
+    assert ga_veto["overall_pass_rate_pct"] == 83.3 and ga_veto["status"] == "FAIL" and ga_veto["state"] == "hard_gate_paused" and ga_veto["veto_triggered"] is True, ga_veto
+
+    # 闸口全过才解锁 bulk_po_unblocked
+    full_pass = sp_mod.evaluate_sampling_prd({
+        "site": "US",
+        "gate_a": {
+            "sample_received": True,
+            "defects": [{"defect_id": "D1", "category": "外观", "severity": "unacceptable", "status": "closed", "description": "毛刺已修"}],
+            "pain_ab_tests": [{"pain_id": "P01", "passed": True}],
+            "high_star_retention_checks": [{"value": "快装", "preserved": True}],
+            "key_claim_test_reports": [{"claim": "承重 150lb", "has_report": True, "passed": True}],
+        },
+        "gate_b": {
+            "factory_audit_passed": True, "supplier_grade": 2, "mold_type": "public", "mold_ownership_clear": True,
+            "tax_included_tiered_quote_cny": 45.0, "target_ex_factory_cny": 50.0,
+            "inspection_defect_rate_pct": 0.8, "lead_time_days": 25, "payment_terms": "30/70", "iqc_qc_ready": True,
+        },
+        "product_ct": {
+            "is_what": ["工具架"], "is_not_what": ["非推车"],
+            "expanded_dims_cm": {"length": 40, "width": 20, "height": 25},
+            "folded_package_dims_cm": {"length": 41, "width": 21, "height": 10},
+            "target_sku_tiered_quotes": [{"moq": 300, "ex_factory_cny": 45.0}],
+        },
+        "cost_p75": {"same_form_p75_price_usd": 49.99, "target_price_for_margin_usd": 42.99},
+        "compliance_5d": {
+            "dimensions": {
+                "trademark": {"light": "green", "summary": "USPTO 清白"},
+                "design_patent": {"light": "green", "image_reverse_search_done": True, "summary": "已反搜清白"},
+                "utility_patent": {"light": "green", "summary": "已排查清白"},
+                "image_ownership": {"light": "green", "image_reverse_search_done": True, "image_reuse_forbidden": False, "summary": "全套自拍"},
+                "compliance_claims_access": {"light": "green", "summary": "普货无准入障碍"},
+            },
+        },
+    })
+    assert full_pass["bulk_po_unblocked"] is True, full_pass["gates"]
+
+    # 4) 产品 CT 0 值清洗不补零 + 7 维缺证禁打总分 + P75 红灯 + 五维官方库报错禁标绿灯
+    ct_zero = sp_mod.evaluate_product_ct({
+        "is_what": ["收纳箱"], "is_not_what": ["非硬塑料柜"],
+        "attributes": [{"field": "布料克重", "value": None, "source_tier": "unknown"}],
+        "expanded_dims_cm": {"length": 0, "width": 15, "height": 30},
+        "folded_package_dims_cm": {"length": 45, "width": 17, "height": 5},
+        "dimension_sources": [{"length_cm": 43}, {"length_cm": 45}],
+    })
+    assert ct_zero["zero_dims_sanitized"] is True and ct_zero["expanded_dims_cm"]["length"] is None, ct_zero
+    assert ct_zero["dims_conflict"] is True and ct_zero["state"] == "evidence_conflict", ct_zero
+    assert "布料克重" in ct_zero["unknown_fields_blocked_from_copy"], ct_zero
+
+    s7 = sp_mod.evaluate_supplier_7d([
+        {"supplier_id": "S1", "name": "工厂甲", "proofs": {"business_license": True}, "dimension_scores": {"price": 5, "moq": 5}},
+    ])
+    assert s7["suppliers"][0]["scores_complete"] is False and s7["suppliers"][0]["composite_score"] is None and len(s7["factory_confirmation_checklist"]) >= 4, s7
+    fs_one = fs_mod.score_offer({"title": "收纳箱", "price_cny": 20, "moq": 100}, median_price=20)
+    assert fs_one["scores_complete"] is False and fs_one["composite_score"] is None and len(fs_one["confirmation_checklist"]) >= 5, fs_one
+
+    p75 = ce_mod.solve_packaging_p75_envelope({
+        "site": "US", "target_margin_pct": 40.0,
+        "same_form_p75_price_usd": 27.94, "target_price_for_margin_usd": 28.38,
+        "duty_rate": 0.0, "input_sources": {"duty_rate": "scenario"},
+        "cpc_sources": [{"source": "sif", "cpc_usd": 1.1, "click_90d": 0, "cpo": -1}, {"source": "ss", "cpc_usd": 1.6}],
+        "packaging_scenarios": [{"name": "贴边箱", "dims_cm": {"length": 45.0, "width": 17.0, "height": 5.2}, "fba_fee_usd": 5.68, "freight_usd": 2.1, "target_prices_usd": [27.94]}],
+    })
+    assert p75["p75_red_light"] is True and p75["state"] == "hard_gate_paused", p75
+    assert p75["conservative_cpc_usd"] == 1.6 and len(p75["cpc_anomalies"]) == 2 and p75["zero_assumption_warnings"] and p75["boundary_warnings"], p75
+
+    c5_err = sp_mod.evaluate_compliance_5d({
+        "dimensions": {
+            "trademark": {"light": "green", "official_db_error": True},
+            "design_patent": {"light": "green", "image_reverse_search_done": False},
+            "utility_patent": {"light": "green"},
+            "image_ownership": {"light": "orange", "image_reuse_forbidden": True},
+            "compliance_claims_access": {"light": "green"},
+        },
+    })
+    assert c5_err["dimensions"]["trademark"]["light"] == "white", c5_err["dimensions"]["trademark"]
+    assert c5_err["dimensions"]["design_patent"]["light"] == "yellow", c5_err["dimensions"]["design_patent"]
+    assert c5_err["ip_decision"] == "fix_required", c5_err
+    assert cc_mod.evaluate_five_dim_ruler("US", "bamboo box velcro")["ip_decision"] in ("fix_required", "veto")
+
+    # 5) connectors.py review_scope 默认 negative 零破坏 + all 全星级
+    assert conn_mod._sorftime_reviews({"asin": "B0X", "country": "US"})["review_type"] == "Negative"
+    assert conn_mod._sorftime_reviews({"asin": "B0X", "country": "US", "review_scope": "all"})["review_type"] == "Both"
+    assert conn_mod._ss_reviews({"asin": "B0X", "country": "US"})["starList"] == [1, 2, 3]
+    assert conn_mod._ss_reviews({"asin": "B0X", "country": "US", "review_scope": "all"})["starList"] == [1, 2, 3, 4, 5]
+    assert conn_mod._xydc_asin_reviews({"asin": "B0X", "country": "US"})["filter_star"] == "critical"
+    assert conn_mod._xydc_asin_reviews({"asin": "B0X", "country": "US", "review_scope": "all"})["filter_star"] == "all_stars"
+
+    # 6) API 端到端（不扣30次、到期只读、verdict.shadow_observations隔离不改主结论）+ 星空 S1 增量导出不破 02_方向初筛.yaml
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        runs_dir = root / "runs"
+        task_id = "TASK-P03-DEMO"
+        rdir = runs_dir / task_id
+        rdir.mkdir(parents=True)
+        facts_payload = {
+            "facts": {
+                "site": "US", "keyword": "power tool organizer", "keyword_zh": "车库电动工具架",
+                "search_volume_weekly": 12000, "search_volume_trend_pct": 18.0, "top3_click_share": 0.25,
+                "median_reviews": 260, "young_listing_share": 0.28, "gross_margin_pct": 38.0,
+                "sale_price_usd": 42.99, "avg_price_usd": 41.5, "supply_price_cny_median": 56.0,
+                "fba_fee_usd": 7.65, "freight_usd": 3.4,
+                "top_competitors_sample": [
+                    {"asin": "B0T1", "title": "Drill Rack 1", "price": 39.99},
+                    {"asin": "B0T2", "title": "Drill Rack 2", "price": 44.99},
+                    {"asin": "B0T3", "title": "Drill Rack 3", "price": 49.99},
+                ],
+                "evidence_refs": {"search_volume_weekly": "EV-1"},
+            },
+            "assumptions": [],
+            "evidence_ratio": 1.0,
+        }
+        verdict_payload = {
+            "verdict": {
+                "verdict": "做", "tier": "A", "points": 82, "total_score": 4.1,
+                "confidence": 88, "confidence_level": "高", "data_coverage": 1.0,
+                "reason": "原主结论", "hard_blockers": [],
+                "axes": {
+                    "market_capacity": {"score": 4.2, "basis": "R01"},
+                    "competition": {"score": 4.0, "basis": "R04"},
+                    "trend": {"score": 4.1, "basis": "R08"},
+                    "differentiation": {"score": 4.0, "basis": "R10"},
+                    "margin_barrier": {"score": 4.2, "basis": "R11"},
+                },
+                "weights": {"market_capacity": 0.25, "competition": 0.25, "trend": 0.15, "differentiation": 0.15, "margin_barrier": 0.20},
+            },
+            "rules": [{"id": "R01", "name": "周搜", "axis": "market_capacity", "status": "PASS", "value": 12000, "evidence_id": "EV-1", "unit": "次/周"}],
+            "actions": [],
+            "method_pack": "starsky-s1-quick",
+            "weights": {"market_capacity": 0.25, "competition": 0.25, "trend": 0.15, "differentiation": 0.15, "margin_barrier": 0.20},
+            "shadow_observations": [{"rule_id": "OBS-XP37-DUAL-DEMAND", "module": "dual_demand", "title": "双取证", "state": "evidence_supported", "summary": "OK", "observe_only": True}],
+        }
+        (rdir / "facts.json").write_text(_json.dumps(facts_payload, ensure_ascii=False), encoding="utf-8")
+        (rdir / "verdict.json").write_text(_json.dumps(verdict_payload, ensure_ascii=False), encoding="utf-8")
+        (rdir / "evidence.jsonl").write_text(_json.dumps({"id": "EV-1", "connector": "xydc", "tool": "kw", "ok": True}) + "\n", encoding="utf-8")
+        (rdir / "report.md").write_text("# 车库电动工具架\n> 结论：**做**\n\n## 核心结论\n\n原主结论\n", encoding="utf-8")
+
+        fake_task = SelectionTask(
+            task_id=task_id, workflow_type=WorkflowType.ZERO_TO_ONE, title="车库电动工具架",
+            target_market="US", status=TaskStatus.COMPLETED, progress=100,
+            created_at="2026-12-26T00:00:00", updated_at="2026-12-26T00:00:00",
+            run_dir=str(rdir), parameters={},
+        )
+
+        # 6a) 历史运行不含 prd_sampling.json 时：GET 404，导出不含 03_微创新PRD，HTML 不含新折叠节
+        client = TestClient(app)
+        with patch.object(cfg_settings, "RUNS_DIR", runs_dir), \
+             patch.object(cfg_settings, "STARSKY_ROOT_DIR", str(root / "starsky_out")), \
+             patch.object(sps_mod.task_repository, "get_task", return_value=fake_task):
+            assert client.get(f"/api/v1/runs/{task_id}/prd-sampling").status_code == 404
+            exp_legacy = starsky_export_service.export(fake_task, candidate_names=["备选A", "备选B"])
+            assert "S1_选品板块/jingpu-product-selection/03_微创新PRD与打样规格.yaml" not in exp_legacy["files"]
+            legacy_02 = _yaml.safe_load((Path(exp_legacy["product_dir"]) / "S1_选品板块/jingpu-product-selection/02_方向初筛.yaml").read_text(encoding="utf-8"))
+
+        # 6b) POST build + PATCH 零额度不扣 30 次 + 到期只读 GET + 写 verdict.shadow_observations 不改主结论
+        old_trial_override = lic._STATE_ROOT_OVERRIDE
+        lic._STATE_ROOT_OVERRIDE = root / "lic_state"
+        try:
+            _seed_trial(lic, lic._today().isoformat() + "T00:00:00", runs_used=5)
+            with patch.object(cfg_settings, "RUNS_DIR", runs_dir), \
+                 patch.object(cfg_settings, "STARSKY_ROOT_DIR", str(root / "starsky_out2")), \
+                 patch.object(sps_mod.task_repository, "get_task", return_value=fake_task), \
+                 patch.object(lic, "consume_run") as cons_mock:
+                rb = client.post(f"/api/v1/runs/{task_id}/prd-sampling/build", json={
+                    "compliance_5d": {
+                        "dimensions": {
+                            "image_ownership": {"light": "orange", "image_reuse_forbidden": True, "summary": "禁止复用1688图"},
+                        },
+                        "compliance_blacklist_terms": ["velcro", "antibacterial"],
+                    },
+                })
+                assert rb.status_code == 200 and rb.json()["bulk_po_unblocked"] is False, rb.text
+                rp = client.patch(f"/api/v1/runs/{task_id}/prd-sampling", json={
+                    "gate_a": {
+                        "sample_received": True, "total_check_items": 6, "passed_check_items": 5,
+                        "defects": [{"category": "功能", "severity": "unacceptable", "status": "open", "description": "结构开裂"}],
+                    },
+                })
+                assert rp.status_code == 200 and rp.json()["state"] == "hard_gate_paused" and rp.json()["gates"]["gate_a_sample_experience"]["status"] == "FAIL", rp.text
+                assert cons_mock.call_count == 0, "PRD build/patch 严禁扣 30 次选品额度"
+
+                # 校验 verdict.json 主结论/规则/权重零污染，仅追加 observe_only=True 的 OBS-P03-*
+                v_after = _json.loads((rdir / "verdict.json").read_text(encoding="utf-8"))
+                assert v_after["verdict"] == verdict_payload["verdict"] and v_after["rules"] == verdict_payload["rules"], "shadow_observations 污染了主结论或规则"
+                obs_ids = [o["rule_id"] for o in v_after["shadow_observations"]]
+                assert "OBS-XP37-DUAL-DEMAND" in obs_ids and any(x.startswith("OBS-P03-") for x in obs_ids), obs_ids
+                assert all(o.get("observe_only") is True for o in v_after["shadow_observations"])
+
+                # 试用到期后：POST/PATCH 402 拦截，但 GET 只读仍 200 可看
+                _seed_trial(lic, "2020-01-01T00:00:00", runs_used=0)
+                assert client.post(f"/api/v1/runs/{task_id}/prd-sampling/build", json={}).status_code == 402
+                assert client.patch(f"/api/v1/runs/{task_id}/prd-sampling", json={}).status_code == 402
+                assert client.get(f"/api/v1/runs/{task_id}/prd-sampling").status_code == 200
+
+                # 星空 S1 增量导出：产出 03_微创新PRD(yaml/md) + 04_compliance_blacklist.yaml，且 02_方向初筛.yaml 原五轴结构零破坏
+                exp_prd = starsky_export_service.export(fake_task, candidate_names=["备选A", "备选B"], include_prd_sampling=True)
+                pdir = Path(exp_prd["product_dir"])
+                assert (pdir / "S1_选品板块/jingpu-product-selection/03_微创新PRD与打样规格.yaml").is_file()
+                assert (pdir / "S1_选品板块/jingpu-product-selection/03_微创新PRD与打样规格.md").is_file()
+                assert (pdir / "S1_选品板块/jingpu-product-selection/04_compliance_blacklist.yaml").is_file()
+                new_02 = _yaml.safe_load((pdir / "S1_选品板块/jingpu-product-selection/02_方向初筛.yaml").read_text(encoding="utf-8"))
+                assert set(new_02.keys()) == set(legacy_02.keys()), (new_02.keys(), legacy_02.keys())
+                assert new_02["scoring_weights"] == legacy_02["scoring_weights"]
+                assert new_02["candidates"] == legacy_02["candidates"]
+                ws = _yaml.safe_load((pdir / "workflow_state.yaml").read_text(encoding="utf-8"))
+                assert "micro_innovation_prd_yaml" in ws["artifacts"] and "compliance_blacklist_yaml" in ws["artifacts"], ws["artifacts"]
+                marker = _json.loads((pdir / "00_总控/starsky-fullchain-workflow/来源_AI选品智库.json").read_text(encoding="utf-8"))
+                assert marker.get("prd_sampling_summary", {}).get("bulk_po_unblocked") is False, marker
+
+                # HTML 报告渲染支持折叠 PRD 与观察区，历史调用不传时保持纯净
+                html_plain = rh_mod.render("# 测试\n> 结论：**做**\n\n## 核心结论\n\n通过\n")
+                assert "进化规则观察区" not in html_plain and "微创新PRD与打样双闸口" not in html_plain
+                html_rich = rh_mod.render(
+                    "# 测试\n> 结论：**做**\n\n## 核心结论\n\n通过\n",
+                    shadow_observations=v_after["shadow_observations"],
+                    prd_sampling=rp.json(),
+                )
+                assert "进化规则观察区" in html_rich and "微创新PRD与打样双闸口" in html_rich and "details class=\"sec fold\"" in html_rich
+        finally:
+            lic._STATE_ROOT_OVERRIDE = old_trial_override
+
+    # 7) p0_3 3/3 与全量 11/11 离线回放（买家发布包不含开发态 fixtures 时自动跳过）
+    root_dir = Path(__file__).resolve().parents[1]
+    replay_path = root_dir / "backend" / "scripts" / "replay_eval.py"
+    if (root_dir / "backend" / "fixtures" / "replay").is_dir() and replay_path.is_file():
+        spec = importlib.util.spec_from_file_location("p0_3_replay_eval", replay_path)
+        rmod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(rmod)
+        p3, t3, r3 = rmod.run_suite("p0_3")
+        assert t3 == 3 and p3 == 3, r3
+        pa, ta, ra = rmod.run_suite("all")
+        assert ta == 11 and pa == 11, [x for x in ra if not x["ok"]]
+
+
+CHECKS.append(("P0-3 第2批方法论进化：双分母/伪空位/83.3%一票否决/7维缺证/P75红灯/五维合规/星空增量导出与11/11回放", _p0_3_prd_sampling_full_regression))
+
+
+@check("利润贯通：四类输入、异常、广告单/混合、终审与换法、报告和 S1 封印输入")
+def _profit_parity():
+    import asyncio
+    from decimal import Decimal, ROUND_FLOOR
+    import json
+    import yaml
+    from unittest.mock import patch
+    from app.api.v1.tools import profit_calc
+    from app.service import selection_engine as se, starsky_export_service as sx
+
+    engine = se.SelectionEngine()
+    pack = se.method_pack_service.resolve("starsky-s1-quick", {})
+    t = pack["thresholds"]
+    target = t["margin"]["gross_margin_pass_min"]
+
+    def expected_cap(pct):
+        # 未含采购及对应关税的剩余收入 15.4 美元，采购含税系数 1.1。
+        cap = (Decimal("15.4") - Decimal("0.30") * Decimal(str(pct))) * 7 / Decimal("1.1")
+        return float(cap.quantize(Decimal(".01"), rounding=ROUND_FLOOR))
+
+    cap = expected_cap(target)
+    cap_usd, headroom = round(cap / 7, 2), round(cap / 42, 3)
+    params = dict(sale_price_usd=30, purchase_price_cny=42, cny_usd_rate=7, freight_usd=2,
+                  fba_fee_usd=5, return_rate=8, storage_local=.5, duty_rate=10, cvr_pct=10)
+
+    def sample(inputs, logistics=None):
+        task = se.SelectionTask(task_id="SEL-SIM", title="Synthetic", workflow_type="zero_to_one",
+                                created_at="2026-01-01", updated_at="2026-01-01",
+                                parameters=inputs, method_pack_id="starsky-s1-quick")
+        run = se._Run(task)
+        run.pack, run.weights, run.rule_ids = pack["pack"], pack["weights"], pack["rule_ids"]
+        run.sources["economics"] = engine._economics(run, {}, t, logistics)
+        built = se.facts_mod.build(run.sources)
+        facts = built["facts"]
+        facts.update(keyword="synthetic", search_volume_weekly=30000, search_volume_trend_pct=30,
+                     top3_click_share=.14, visible_asin_count=120, median_reviews=80,
+                     review_band_difficulty_pct=10, young_listing_share=.45, avg_price_usd=30,
+                     natural_share=.8, supply_offers=50, supply_moq_min=20, ip_findings_count=0,
+                     price_iqr_ratio=.6, has_voc=True, evidence_refs=built["evidence_refs"])
+        outcomes = se.rules_mod.evaluate(facts, rule_ids=run.rule_ids, t=t)
+        axes = se.scoring.score_axes(outcomes, facts, run.weights)
+        v = se.scoring.decide(facts, outcomes, axes, evidence_ratio=run.ledger.coverage()["ratio"],
+                              weights=run.weights, t=t)
+        return run, built, outcomes, v
+
+    for inputs, logistics, rate in [(params, {}, .15), (params, {"referral_pct": 12}, .12),
+                                    (dict(params, referral_pct=13), {"referral_pct": 12}, .13)]:
+        run, built, _, _ = sample(inputs, logistics)
+        assert built["facts"]["cost_model"]["inputs"]["referral_pct"] == rate
+        assert run.ledger.items[0]["ok"]
+    _, built, _, result = sample({})
+    assert built["facts"]["economics_status"] == "missing" and result["verdict"] != "做"
+    with patch.object(se.cost_engine, "calc_from_selection", side_effect=RuntimeError("synthetic")):
+        failed, built, _, result = sample(params)
+        assert not failed.ledger.items[0]["ok"] and result["verdict"] != "做"
+        assert "gross_margin_pct" not in built["facts"] and built["facts"]["economics_status"] == "failed"
+        assert se.scoring.review_profit({"verdict": "做", "gate": {"conclusion": "做"}},
+                                        built["facts"])["gate"]["conclusion"] == "暂缓"
+    assert not asyncio.run(profit_calc({"sale_price_local": 30}))["ok"]
+    _, blended, _, _ = sample(dict(params, ad_mode="tacos", cpc_local=1.2, tacos_pct=10))
+    assert blended["facts"]["net_profit_after_ad_usd"] == 5.8
+    assert blended["facts"]["contribution_scope"] == "混合"
+    _, _, _, ad_loss = sample(dict(params, purchase_price_cny=14, cpc_local=2))
+    assert ad_loss["verdict"] == "有条件做" and "复核" in ad_loss["reason"], ad_loss
+    for cpc, contribution in [(1.20, -3.20), (.60, 2.80)]:
+        inputs = dict(params, cpc_local=cpc)
+        run, built, outcomes, v = sample(inputs)
+        facts = built["facts"]
+        tool = asyncio.run(profit_calc(dict(site="US", sale_price_local=30, purchase_cost_cny=42,
+                                             cny_per_usd=7, freight_local=2, fba_fee_local=5, return_rate=8,
+                                             duty_rate=10, cvr_pct=10, cpc_local=cpc, storage_local=.5,
+                                             target_margin_pct=target)))
+        assert tool["summary"]["cost_ceiling_cny"] == cap
+        assert facts["cost_model"]["summary"] == tool["summary"]
+        assert facts["contribution_scope"] == "广告单" and facts["net_profit_after_ad_usd"] == contribution
+        assert facts["gross_margin_pct"] == 29.3 and facts["net_profit_usd"] == 8.8
+        assert facts["cost_ceiling_usd"] == cap_usd and facts["ceiling_headroom"] == headroom
+        assert facts["breakeven_cpc_local"] == .88 and v["verdict"] == "不做", v
+        assert {o.id: o.status for o in outcomes if o.id in ("R11", "R12")} == {"R11": "WARN", "R12": "FAIL"}
+        actions = se.scoring.actions_from(outcomes)
+        summary = engine._summary(run, facts, outcomes, v, actions, [], "fallback", run.ledger.coverage())
+        assert summary["net_profit_after_ad_usd"] == contribution and summary["cost_ceiling_usd"] == cap_usd
+        report = engine._report(run, facts, outcomes, v, actions, built["assumptions"], [], "synthetic", "fallback")
+        with tempfile.TemporaryDirectory() as tmp, patch.object(se.task_repository, "save_report_markdown"), \
+                patch.object(se.task_repository, "get_task", return_value=run.task), \
+                patch.object(se.task_repository, "save_task"), patch.object(sx, "_plugin_root", return_value=None), \
+                patch.object(sx.settings, "STARSKY_ROOT_DIR", Path(tmp) / "export"):
+            d = run.run_dir = Path(tmp) / "sim"
+            d.mkdir()
+            run.task.run_dir = str(d)
+            engine._persist(run, facts, outcomes, v, actions, built, report)
+            before = (d / "facts.json").read_bytes()
+            rescored = engine.rescore(run.task_id, "starsky-s1-quick")
+            assert next(o["value"] for o in rescored["rules"] if o["id"] == "R12") == headroom
+            higher = engine.rescore(run.task_id, "kc-quant02-high-ticket")
+            assert next(o["value"] for o in higher["rules"] if o["id"] == "R12") == round(expected_cap(45) / 42, 3)
+            assert (d / "facts.json").read_bytes() == before
+            (d / "report.md").write_text(report + "\n## 产品与货源\n\n模拟原始凭证\n\n")
+            fin = engine.finalize_decision(run.task_id, {"ip_reviewed": True})
+            assert "模拟原始凭证" in (d / "report.md").read_text()
+            assert fin["summary"]["cost_ceiling_usd"] == cap_usd and fin["verdict"]["verdict"] == "不做"
+            export = sx.starsky_export_service.export(run.task)
+            root = Path(export["product_dir"])
+            doc = yaml.safe_load((root / sx.SELECTION_YAML).read_text())
+            assert doc["product"]["verdict"] == "不做"
+            scores = doc["candidates"][0]["scores"]
+            assert len(scores) == 5 and scores["margin_barrier"]["evidence"]["value"] == 29.3, scores["margin_barrier"]
+            assert str(contribution) in (root / sx.SELECTION_MD).read_text()
+            assert f"广告前目标 {target:g}%" in (root / sx.SELECTION_MD).read_text()
+            assert f"广告前目标毛利：{target:g}%" in (root / sx.INTAKE_MD).read_text()
+            for name in ("report.md", "report.html"):
+                content = (d / name).read_text()
+                assert "29.3%" in content and "广告单" in content and str(contribution) in content
+                assert "毛利未扣广告/退货" not in content and "精细成本引擎失败" not in content
+                assert (root / sx.RUN_COPY_DIR / run.task_id / name).read_text() == content
+            (d / "report.html").unlink()
+            (d / "facts.json").write_text('{"facts":{"gross_margin_pct":41.7}}')
+            old = json.loads((d / "verdict.json").read_text())
+            old["verdict"].update(verdict="做", tier="go")
+            (d / "verdict.json").write_text(json.dumps(old))
+            historical = {p.name: p.read_bytes() for p in d.iterdir() if p.is_file()}
+            legacy = sx.starsky_export_service.export(run.task)
+            assert legacy["verdict"] == "暂缓" and any("历史记录" in w for w in legacy["warnings"])
+            assert historical == {p.name: p.read_bytes() for p in d.iterdir() if p.is_file()}
+
+
 def main() -> int:
     failed = 0
     for name, fn in CHECKS:

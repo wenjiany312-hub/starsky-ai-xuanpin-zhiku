@@ -1,8 +1,8 @@
 ---
 card_id: KC-QUANT-01
-title: Sorftime 类目健康度四大门槛与 23 维筛选基准
-author: 智库专家
-authority: Sorftime 23种选品思路 / 大数据量化漏斗
+title: 亚马逊末级类目健康度四大门槛与多维量化筛选基准
+author: AI 选品智库工程团队
+authority: 公开亚马逊类目指标口径 / 多维量化筛选模型
 confidence: 0.96
 tags:
   selection_mode:
@@ -17,7 +17,7 @@ tags:
     - 竞争研判
 ---
 
-# KC-QUANT-01：Sorftime 类目健康度四大门槛与 23 维筛选基准
+# KC-QUANT-01：亚马逊末级类目健康度四大门槛与多维量化筛选基准
 
 ## 结论
 1. **分析单元必须绝对锁定在末级子类目（Lowest Node）**：跨级或在大类层级进行统计无任何实战意义。

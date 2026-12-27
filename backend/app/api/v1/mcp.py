@@ -1,4 +1,5 @@
 """数据源接口：连接器状态（真实探测）、额度、能力地图、启停、自定义 MCP。"""
+from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional
 
@@ -8,12 +9,12 @@ from pydantic import BaseModel, Field
 from app.core.connectors import CAPABILITY_LABELS, connector_registry, user_routes
 from app.core import mcp_import
 from app.core.mcp_client import mcp_client_pool, discover_mcp_servers
-from app.core.mcp_stdio import url_host
+from app.core.mcp_stdio import redact_url, url_host
 from app.core.settings_store import settings_store
 
 router = APIRouter(prefix="/mcp", tags=["数据源"])
 
-_ID_RE = re.compile(r"^[A-Za-z0-9_\-]{2,40}$")
+_ID_RE = re.compile(r"^[A-Za-z0-9_\-]{2,64}$")
 
 
 class ToggleRequest(BaseModel):
@@ -34,10 +35,12 @@ class CustomConnectorRequest(BaseModel):
 
 def _mask(spec: Dict[str, Any]) -> Dict[str, Any]:
     if spec.get("imported_from"):
-        # 导入服务的路径、参数和描述均可能包含密钥，仅返回展示字段。
+        # 导入服务的路径、参数和描述均可能包含密钥，仅返回脱敏展示字段。
         out = {k: spec.get(k) for k in ("transport", "source", "imported_from", "connector", "name")}
         if spec.get("url"):
             out["url"] = url_host(spec["url"])
+        elif spec.get("command"):
+            out["command"] = Path(str(spec["command"])).name
         return out
     out = dict(spec)
     if out.get("headers"):
@@ -45,7 +48,7 @@ def _mask(spec: Dict[str, Any]) -> Dict[str, Any]:
     if out.get("env"):
         out["env"] = {k: "••••" for k in out["env"]}
     if out.get("url"):
-        out["url"] = re.sub(r"([?&](key|token|apikey|api_key|secret)=)[^&]+", r"\1••••", out["url"], flags=re.I)
+        out["url"] = redact_url(out["url"])
     return out
 
 
@@ -138,16 +141,34 @@ async def scan_hosts():
     return preview
 
 
-@router.post("/discovery/sync", summary="从本机同步选中项（需用户明确选择；不覆盖已有服务）")
+def _merge_synced(custom: List[Dict[str, Any]], selected: List[Dict[str, Any]]):
+    """新增或覆盖已同步副本（绝不覆盖用户手动配置项）。"""
+    by_id = {str(c.get("id", "")).casefold(): c for c in custom if isinstance(c, dict) and c.get("id")}
+    replace_keys = set()
+    added, updated = [], []
+    for spec in selected:
+        key = str(spec["id"]).casefold()
+        existing = by_id.get(key)
+        if existing and existing.get("imported_from"):
+            replace_keys.add(key)
+            updated.append(spec["id"])
+        else:
+            added.append(spec["id"])
+    kept = [c for c in custom if not (isinstance(c, dict) and str(c.get("id", "")).casefold() in replace_keys)]
+    return kept + selected, added, updated
+
+
+@router.post("/discovery/sync", summary="从本机同步选中项（需用户明确选择；支持更新已同步副本，不覆盖手动配置）")
 async def sync_hosts(req: SyncRequest):
     _preview, choices, custom = _discovery_preview()
     try:
         selected = mcp_import.select(req.tokens, choices)
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
-    settings_store.set("connectors", "custom", custom + selected)
+    merged, added, updated = _merge_synced(custom, selected)
+    settings_store.set("connectors", "custom", merged)
     _refresh()
-    return {"added": [s["id"] for s in selected]}
+    return {"added": added, "updated": updated}
 
 
 @router.get("/connectors", summary="连接器列表与健康状态（真实探测，3 分钟缓存）")

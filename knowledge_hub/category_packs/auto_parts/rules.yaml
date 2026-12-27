@@ -1,5 +1,5 @@
-# 汽配选品与运营深度硬核门槛与防线规则
-# 来源依据：《汽配类关键词及广告系统搭建 v1.0》
+# 汽配选品与运营硬核门槛与防线规则
+# 规则依据：ACES/VCdb 北美车型适配规范与 FMSI/OEM 互换号行业标准
 
 fitment_submodel_precision: "车型适配必须穿透至 Submodel/Trim 与制动系统细分（例如 2015-2020 F-150 必须明确区分 Manual Parking Brake 机械手刹与 EPB 电子手刹，严禁泛年份通配，违者退货率一票否决）"
 platform_sharing_archetype: "选品优先锚定‘高存量共享底盘平台’（如 D1414 共享于 F-150 / Expedition / Lincoln Navigator 横跨 12 年存量），摊薄模具成本并确保持续动销"

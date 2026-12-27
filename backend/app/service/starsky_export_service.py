@@ -46,6 +46,9 @@ S1_DIR = "S1_选品板块/jingpu-product-selection"
 SELECTION_YAML = f"{S1_DIR}/02_方向初筛.yaml"
 SELECTION_MD = f"{S1_DIR}/02_方向初筛.md"
 SELECTION_CANONICAL = f"{S1_DIR}/00_product_selection.yaml"
+PRD_SAMPLING_YAML = f"{S1_DIR}/03_微创新PRD与打样规格.yaml"
+PRD_SAMPLING_MD = f"{S1_DIR}/03_微创新PRD与打样规格.md"
+COMPLIANCE_BLACKLIST_YAML = f"{S1_DIR}/04_compliance_blacklist.yaml"
 SNAPSHOT_REL = f"{S1_DIR}/证据/来源快照.json"
 RUN_COPY_DIR = f"{S1_DIR}/来源_运行"
 INTAKE_MD = "00_总控/starsky-fullchain-workflow/00A_选品需求确认单.md"
@@ -263,6 +266,12 @@ def _axis_rule(axis: str, meta: Dict[str, Any], rules: List[Dict[str, Any]]) -> 
     ]
     if not pool:
         return None
+    if axis == "margin_barrier":
+        # 该轴优先引用精算毛利，避免用通过的 FBA 占比掩盖未达标的成本。
+        for rule_id in ("R11", "R12"):
+            match = next((rule for rule in pool if rule.get("id") == rule_id), None)
+            if match:
+                return match
     pool.sort(key=lambda r: _RULE_ORDER.get(str(r.get("status", "")).upper(), 9))
     return pool[0]
 
@@ -589,7 +598,7 @@ def _intake_markdown(doc: Dict[str, Any], title: str, root: Path, task_id: str) 
         "# 选品条件",
         "",
         f"站点：{doc['marketplace']}；价带：{doc['price_band']}；"
-        f"广告前目标毛利：{round(float(doc['target_margin_pre_ad']) * 100)}%"
+        f"广告前目标毛利：{float(doc['target_margin_pre_ad']) * 100:g}%"
         f"（{'你指定' if src.get('target_margin_pre_ad') == 'user_attested' else '系统默认，可改'}）",
         "",
         f"> {MARGIN_NOTE}",
@@ -649,6 +658,156 @@ def _patch_state(
 # ---------------------------------------------------------------------------
 # 主流程
 # ---------------------------------------------------------------------------
+
+def _prd_sampling_yaml_doc(prd: Dict[str, Any], task_id: str, title: str, market: str) -> Dict[str, Any]:
+    """构造星空 S1 平级增量导出产物 03_微创新PRD与打样规格.yaml（绝不触碰 02_方向初筛.yaml）。"""
+    micro = prd.get("micro_innovation") or {}
+    rev = micro.get("review_dual_denom") or {}
+    gap = micro.get("gap_matrix") or {}
+    acts = micro.get("sampling_actions") or {}
+    trace = micro.get("traceability_prd") or {}
+    gates = prd.get("gates") or {}
+    return {
+        "schema_version": 1,
+        "generated_at": _iso(),
+        "task_id": task_id,
+        "product_name": prd.get("product_name") or title,
+        "marketplace": prd.get("site") or market,
+        "state": prd.get("state"),
+        "state_label": prd.get("state_label"),
+        "reason": prd.get("reason"),
+        "bulk_po_unblocked": bool(prd.get("bulk_po_unblocked", False)),
+        "gates": {
+            "gate_a_sample_experience": {
+                "status": (gates.get("gate_a_sample_experience") or {}).get("status"),
+                "reason": (gates.get("gate_a_sample_experience") or {}).get("reason"),
+                "unclosed_unacceptable_count": (gates.get("gate_a_sample_experience") or {}).get("unclosed_unacceptable_count"),
+                "overall_pass_rate_pct": (gates.get("gate_a_sample_experience") or {}).get("overall_pass_rate_pct"),
+            },
+            "gate_b_supplier_delivery": {
+                "status": (gates.get("gate_b_supplier_delivery") or {}).get("status"),
+                "reason": (gates.get("gate_b_supplier_delivery") or {}).get("reason"),
+            },
+            "gate_compliance_cost": gates.get("gate_compliance_cost") or {},
+        },
+        "ontology": rev.get("ontology") or {},
+        "pain_points": rev.get("pain_points") or [],
+        "gap_matrix": gap.get("gap_matrix") or [],
+        "expand_product_observations": gap.get("expand_product_observations") or [],
+        "sampling_actions": acts.get("kept_actions") or [],
+        "dedup_report": acts.get("dedup_report") or {},
+        "traceability_chain": trace.get("traceability_chain") or [],
+        "prd_sections": trace.get("prd_sections") or {},
+        "version_lock": trace.get("version_lock") or {},
+        "product_ct": prd.get("product_ct") or {},
+        "supplier_7d": prd.get("supplier_7d") or {},
+        "cost_p75": prd.get("cost_p75") or {},
+        "compliance_5d": prd.get("compliance_5d") or {},
+    }
+
+
+def _prd_sampling_markdown(prd: Dict[str, Any], title: str) -> str:
+    gates = prd.get("gates") or {}
+    ga = gates.get("gate_a_sample_experience") or {}
+    gb = gates.get("gate_b_supplier_delivery") or {}
+    gcc = gates.get("gate_compliance_cost") or {}
+    micro = prd.get("micro_innovation") or {}
+    rev = micro.get("review_dual_denom") or {}
+    gap = micro.get("gap_matrix") or {}
+    acts = micro.get("sampling_actions") or {}
+    trace = micro.get("traceability_prd") or {}
+    ct = prd.get("product_ct") or {}
+    sup = prd.get("supplier_7d") or {}
+    cost = prd.get("cost_p75") or {}
+    comp = prd.get("compliance_5d") or {}
+
+    lines = [
+        f"# 03_微创新PRD与打样规格 · {prd.get('product_name') or title}",
+        "",
+        f"> 当前状态：**{prd.get('state_label') or prd.get('state')}**（`{prd.get('state')}`）｜大货放行锁：**{'已解锁' if prd.get('bulk_po_unblocked') else '锁定'}**",
+        f"> 判定说明：{prd.get('reason') or '—'}",
+        "",
+        "## 一、独立双闸口与合规/成本门状态",
+        "",
+        "| 闸口 | 状态 | 说明 |",
+        "|---|---|---|",
+        f"| 闸口 A · 样品体验与缺陷台账 | `{ga.get('status', 'PENDING')}` | {ga.get('reason') or '—'} |",
+        f"| 闸口 B · 供应商交付与品控 | `{gb.get('status', 'PENDING')}` | {gb.get('reason') or '—'} |",
+        f"| 合规与成本 P75 门 | `{gcc.get('status', 'PENDING')}` | 成本={cost.get('cost_gate_status', 'PENDING')}，IP={comp.get('ip_decision', 'pending')} |",
+        "",
+        "## 二、评论双分母痛点归因",
+        "",
+    ]
+    pains = rev.get("pain_points") or []
+    if pains:
+        lines += ["| 编号 | 痛点 | 三数并列 | 差评占比 | 全样本占比 | 状态 |", "|---|---|---|---|---|---|"]
+        for p in pains:
+            ns = f"{p['neg_share']:.1%}" if isinstance(p.get("neg_share"), (int, float)) else "—"
+            als = f"{p['all_share']:.2%}" if isinstance(p.get("all_share"), (int, float)) else "—"
+            lines.append(f"| {p.get('pain_id')} | {p.get('title')} | {p.get('triple_display')} | {ns} | {als} | {p.get('state_label') or p.get('state')} |")
+    else:
+        lines.append("尚无结构化双分母痛点记录。")
+
+    lines += ["", "## 三、四维可打样动作与可追溯链", ""]
+    kept = acts.get("kept_actions") or []
+    if kept:
+        for a in kept:
+            fd = a.get("four_dim") or {}
+            lines.append(
+                f"- **{a.get('action_id')} {a.get('title')}**（{'可进打样待审' if a.get('ready_for_sampling_review') else '待补要件'}）："
+                f"部件={fd.get('part_role') or '—'}；动作={fd.get('form_action') or '—'}；"
+                f"材质工艺={fd.get('material_process') or '—'}；失效边界={fd.get('failure_boundary') or '—'}"
+            )
+    else:
+        lines.append("尚无四维可打样动作。")
+
+    chains = trace.get("traceability_chain") or []
+    if chains:
+        lines += ["", "| 追溯号 | 痛点 | 设计改动 | 规格项 | BOM 部件/材质 | 工艺层级 |", "|---|---|---|---|---|---|"]
+        for c in chains:
+            bom = c.get("bom_part") or {}
+            lines.append(
+                f"| {c.get('trace_id')} | {c.get('pain_id') or '—'} | {c.get('design_change') or '—'} | "
+                f"{c.get('spec_item') or '—'} | {bom.get('part_name') or '—'} / {bom.get('material') or '—'} | "
+                f"{c.get('process_tier_label') or c.get('process_tier') or '—'} |"
+            )
+
+    lines += [
+        "",
+        "## 四、产品 CT、7 维供应商与 P75 成本边界",
+        "",
+        f"- **是什么**：{'、'.join(ct.get('is_what') or []) or '待补'}",
+        f"- **不是什么（禁用边界）**：{'、'.join(ct.get('is_not_what') or []) or '待补'}",
+        f"- **尺寸冲突**：{'⚠️ 存在冲突：' + '；'.join(ct.get('dim_conflicts') or []) if ct.get('dims_conflict') else '无'}",
+        f"- **供应商 7 维完整核实**：{sup.get('complete_count', 0)}/{sup.get('supplier_count', 0)} 家（缺证严禁算综合总分）",
+        f"- **P75 成本校验**：目标毛利反推价 ${cost.get('target_price_for_margin_usd') or '—'} vs 同形态 P75 ${cost.get('same_form_p75_price_usd') or '—'}（{'🔴 触发红灯暂停' if cost.get('p75_red_light') else '未触红灯'}）",
+        f"- **合规五维决策**：`{comp.get('ip_decision') or 'pending'}`（整改项 {len(comp.get('required_changes') or [])} 条，黑名单词 {len(comp.get('compliance_blacklist_terms') or [])} 个）",
+        "",
+    ]
+    if gap.get("expand_product_observations"):
+        lines += ["## 五、分流拓品观察", ""]
+        for ex in gap["expand_product_observations"]:
+            lines.append(f"- {ex.get('title')}：{ex.get('reason')}")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def _compliance_blacklist_yaml_doc(prd: Dict[str, Any], task_id: str, title: str, market: str) -> Dict[str, Any]:
+    comp = prd.get("compliance_5d") or {}
+    return {
+        "schema_version": 1,
+        "generated_at": _iso(),
+        "task_id": task_id,
+        "product_name": prd.get("product_name") or title,
+        "marketplace": prd.get("site") or market,
+        "ip_decision": comp.get("ip_decision"),
+        "bulk_po_unblocked": bool(prd.get("bulk_po_unblocked", False)),
+        "blacklist_terms": list(comp.get("compliance_blacklist_terms") or []),
+        "required_changes": list(comp.get("required_changes") or []),
+        "dimensions": comp.get("dimensions") or {},
+        "note": "供 S2 词库清洗与文案撰写自动拦截风险词与禁转素材；未经核实项不得视为无风险。",
+    }
+
 
 class StarskyExportService:
     def config(self) -> Dict[str, Any]:
@@ -713,6 +872,7 @@ class StarskyExportService:
         target_margin_pre_ad: Optional[float] = None,
         initial_budget: Optional[float] = None,
         budget_currency: str = "CNY",
+        include_prd_sampling: bool = True,
     ) -> Dict[str, Any]:
         task_id = str(getattr(task, "task_id", "") or "")
         title = str(product_name or getattr(task, "title", "") or "").strip()
@@ -741,17 +901,36 @@ class StarskyExportService:
         market = (marketplace or getattr(task, "target_market", "") or params.get("marketplace")
                   or params.get("target_market") or "US").upper()
         band = str(price_band or params.get("price_band") or params.get("price_range") or "15-25")
+        model = facts.get("cost_model")
+        model_inputs = model.get("inputs") if isinstance(model, dict) else None
+        target = _num(model_inputs.get("target_margin_pct")) if isinstance(model_inputs, dict) else None
         margin = _num(target_margin_pre_ad if target_margin_pre_ad is not None else params.get("target_margin_pre_ad"))
         if margin is None:
-            margin = 0.40
+            margin = (target or 40) / 100
         elif margin > 1:
             margin = margin / 100.0
         if not 0 < margin < 1:
             raise ValueError("广告前目标毛利必须在 0% 与 100% 之间")
         budget = _num(initial_budget if initial_budget is not None else params.get("initial_budget"))
 
+        # 只保护新导出的判定，不改源运行文件或插件的封印投影。
+        from app.core.scoring import review_profit
+        status = facts.get("economics_status") or "legacy"
+        note = facts.get("economics_note")
+        if status == "ok" and (target is None or not model.get("ok") or any(
+                facts.get(key) is None for key in ("gross_margin_pct", "contribution_scope",
+                                                   "net_profit_after_ad_usd", "cost_ceiling_usd"))):
+            status = "legacy"
+        if status == "legacy":
+            note = "历史记录缺完整精算快照，旧评分只作参考，请重新精算"
+        decided = review_profit(decided, dict(facts, economics_status=status, economics_note=note))
         candidates, snapshot, warnings, scored = _build_candidates(
             title, list(candidate_names or []), decided, rules, facts, evidence, finished)
+        if note:
+            warnings.append(note)
+        if status == "ok":
+            if abs(target - margin * 100) > 0.001:
+                warnings.append(f"交接目标与本次测算不同，采购上限仍按广告前毛利率 {target:g}% 计算")
         # 把快照里的候选键改成 D1..DN（JSON Pointer 不许出现 / 和 ~）
         snap_candidates = {item["candidate_id"]: {"name": item["name"], "axes": item["axes"]}
                            for item in snapshot}
@@ -806,7 +985,12 @@ class StarskyExportService:
 
         # 3) 方向初筛 yaml + md
         put(SELECTION_YAML, _yaml_dump(doc))
-        put(SELECTION_MD, _selection_markdown(title, market, decided, candidates, snapshot, warnings))
+        md = _selection_markdown(title, market, decided, candidates, snapshot, warnings)
+        if status == "ok":
+            md += (f"\n## 成本复核\n\n广告前毛利率 {facts['gross_margin_pct']}%，"
+                   f"{facts['contribution_scope']}贡献 USD {facts['net_profit_after_ad_usd']}，"
+                   f"采购上限 USD {facts['cost_ceiling_usd']}（广告前目标 {target:g}%）\n")
+        put(SELECTION_MD, md)
 
         # 4) 标准 00_product_selection.yaml：由星空自己的 s1_selection.py 生成。
         #    投影件的排序、权重来源、封印都由插件自己算；我们只递上 02_方向初筛.yaml 这个输入。
@@ -817,16 +1001,14 @@ class StarskyExportService:
         if canonical_rel:
             written[canonical_rel] = str(product_dir / canonical_rel)
 
-        # 5) 运行产物副本。老记录的目录里只有 report.md，导出前就地补一份 HTML，
-        #    不然导出的包里缺掉最该给人看的那份。
-        html_src, md_src = run_dir / "report.html", run_dir / "report.md"
-        if not html_src.is_file() and md_src.is_file():
-            try:
-                html_src.write_text(report_html.render(md_src.read_text(encoding="utf-8")), encoding="utf-8")
-            except OSError as exc:
-                warnings.append(f"HTML 报告未能生成，导出包里只有 Markdown：{exc}")
+        # 历史记录缺 HTML 时只在导出包内生成。
         copied: List[str] = []
-        for name in ("report.html", "report.md", "facts.json", "verdict.json", "run.json", "evidence.jsonl"):
+        if not (run_dir / "report.html").is_file() and (run_dir / "report.md").is_file():
+            dest = product_dir / RUN_COPY_DIR / task_id / "report.html"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(report_html.render((run_dir / "report.md").read_text(encoding="utf-8")), encoding="utf-8")
+            copied.append(_rel(dest, product_dir))
+        for name in ("report.html", "report.md", "facts.json", "verdict.json", "run.json", "evidence.jsonl", "prd_sampling.json"):
             src = run_dir / name
             if not src.is_file():
                 continue
@@ -834,6 +1016,30 @@ class StarskyExportService:
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dest)
             copied.append(_rel(dest, product_dir))
+
+        # 5b) P0-3 平级增量导出：绝不修改 02_方向初筛.yaml 原五轴结构
+        prd_doc = _read_json(run_dir / "prd_sampling.json") if include_prd_sampling else {}
+        prd_exported_summary: Optional[Dict[str, Any]] = None
+        prd_artifacts: Dict[str, str] = {}
+        if prd_doc:
+            put(PRD_SAMPLING_YAML, _yaml_dump(_prd_sampling_yaml_doc(prd_doc, task_id, title, market)))
+            put(PRD_SAMPLING_MD, _prd_sampling_markdown(prd_doc, title))
+            prd_artifacts["micro_innovation_prd_yaml"] = PRD_SAMPLING_YAML
+            prd_artifacts["micro_innovation_prd_md"] = PRD_SAMPLING_MD
+            comp5 = prd_doc.get("compliance_5d") if isinstance(prd_doc.get("compliance_5d"), dict) else {}
+            bl_terms = list(comp5.get("compliance_blacklist_terms") or [])
+            ip_dec = str(comp5.get("ip_decision") or "")
+            if bl_terms or ip_dec in ("fix_required", "veto"):
+                put(COMPLIANCE_BLACKLIST_YAML, _yaml_dump(_compliance_blacklist_yaml_doc(prd_doc, task_id, title, market)))
+                prd_artifacts["compliance_blacklist_yaml"] = COMPLIANCE_BLACKLIST_YAML
+            prd_exported_summary = {
+                "state": prd_doc.get("state"),
+                "state_label": prd_doc.get("state_label"),
+                "bulk_po_unblocked": bool(prd_doc.get("bulk_po_unblocked", False)),
+                "ip_decision": ip_dec or None,
+                "blacklist_terms_count": len(bl_terms),
+                "artifacts": dict(prd_artifacts),
+            }
 
         # 6) workflow_state
         state, template_path = _load_template()
@@ -844,6 +1050,7 @@ class StarskyExportService:
             "selection_yaml": SELECTION_YAML,
             "selection_md": SELECTION_MD,
             "selection_provenance": SNAPSHOT_REL,
+            **prd_artifacts,
         }
         if canonical_rel:
             artifacts["selection_projection"] = canonical_rel
@@ -866,6 +1073,7 @@ class StarskyExportService:
             "template": str(template_path) if template_path else None,
             "run_files_copied": copied,
             "warnings": warnings,
+            **({"prd_sampling_summary": prd_exported_summary} if prd_exported_summary else {}),
             "notes": [
                 "本目录由 AI 选品智库按星空 S1 的产物格式投影生成，不是星空自身的接入问答。",
                 "02_方向初筛.yaml 中的候选仍需在星空 S1 第 2 步由你本人选定 1 个；项目没有代选。",

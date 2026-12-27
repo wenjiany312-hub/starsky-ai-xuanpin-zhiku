@@ -565,3 +565,19 @@ def normalize_signal_keywords(
 def make_signal_id(site: str, platform_id: str, term: str) -> str:
     raw = f"{site}|{platform_id}|{term}".encode("utf-8")
     return "sig_" + hashlib.sha256(raw).hexdigest()[:10]
+
+
+_INTENT_SIGNAL_RE = re.compile(
+    r"\b(looking for|where to buy|alternative|replace|pain|leak|broken|best\s+\w+\s+for|recommend|fix)\b|"
+    r"求推荐|平替|痛点|防漏|改良|替换件|配件",
+    re.I,
+)
+
+
+def classify_radar_signal_tag(text: str, platform_id: str = "", track: str = "free_skill") -> Dict[str, Any]:
+    """轻量可复用传播/意图初判标签：仅作雷达卡片视觉提示，不替代证伪核验。"""
+    if platform_id == "reddit" or _INTENT_SIGNAL_RE.search(text or ""):
+        return {"kind": "buyer_intent", "label": "买家意图线索"}
+    if platform_id == "amazon_aba" or track == "mcp":
+        return {"kind": "market_signal", "label": "平台需求/实测线索"}
+    return {"kind": "media_propagation", "label": "素材传播（仅线索）"}

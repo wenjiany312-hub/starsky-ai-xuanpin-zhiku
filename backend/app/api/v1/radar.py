@@ -2,13 +2,14 @@
 """选品灵感雷达 API：6 国站点平台目录、只读最近快照、按勾选双轨实时拉取（免扣 3 次试用选品额度）。"""
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.core import license as license_service
 from app.service import radar_skill_service as skill_service
+from app.service.hotspot_verify_service import hotspot_verify_service
 from app.service.radar_service import radar_service
 
 router = APIRouter(prefix="/radar", tags=["灵感雷达"])
@@ -102,5 +103,58 @@ async def delete_radar_skill(skill_id: str):
 async def test_radar_skill(skill_id: str, req: RadarSkillTestRequest):
     try:
         return await skill_service.test_skill(skill_id, req.site)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+# ---------------- P0-2 美国站站外热点证伪 ----------------
+
+
+class HotspotVerifyRequest(BaseModel):
+    site: str = Field("US", description="目标站点（首批聚焦 US）")
+    signal_id: Optional[str] = Field(None, description="已有雷达卡片 ID（留空则按手动新建热点核验）")
+    platform: str = Field("offsite", description="来源平台：tiktok_shop / temu / crowdfunding / reddit / offsite")
+    title_zh: str = Field("", max_length=100, description="热点商品名称")
+    keyword_broad: str = Field("", max_length=100, description="父市场宽词（英文）")
+    keyword_exact: str = Field("", max_length=100, description="同形态精确词（英文）")
+    synonyms: List[str] = Field(default_factory=list, description="英文同义词列表")
+    offsite: Dict[str, Any] = Field(default_factory=dict, description="站外帖子、6维标签与空白占比")
+    onsite: Dict[str, Any] = Field(default_factory=dict, description="可选预填站内数据（回放/手填）")
+    manual_evidence: Dict[str, Any] = Field(default_factory=dict, description="人工留证字段")
+    hints_override: Optional[Dict[str, Any]] = Field(None, description="可编辑参数化线索覆盖")
+    use_mcp: bool = Field(True, description="是否尝试限流调用在线 MCP 补齐 US 站内证据")
+
+
+class ManualEvidencePatchRequest(BaseModel):
+    manual_evidence: Dict[str, Any] = Field(default_factory=dict, description="人工留证补录字段")
+    hints_override: Optional[Dict[str, Any]] = Field(None, description="可选覆盖参数化线索")
+
+
+@router.post("/verify", summary="P0-2 站外热点证伪核验（不扣 30 次试用选品额度）")
+async def verify_hotspot(req: HotspotVerifyRequest):
+    license_service.require_active("执行站外热点证伪核验")
+    return await hotspot_verify_service.verify(req.model_dump())
+
+
+@router.get("/verifications", summary="查看站外热点证伪留证台账（只读免授权拦截）")
+async def list_hotspot_verifications(site: Optional[str] = Query(None), limit: int = Query(100, ge=1, le=300)):
+    return {"items": hotspot_verify_service.list_verifications(site=site, limit=limit)}
+
+
+@router.get("/verifications/{verification_id}", summary="查看单条热点证伪双链证据详情（只读）")
+async def get_hotspot_verification(verification_id: str):
+    doc = hotspot_verify_service.get_verification(verification_id)
+    if not doc:
+        raise HTTPException(status_code=404, detail="未找到该热点证伪记录")
+    return doc
+
+
+@router.patch("/verifications/{verification_id}/manual-evidence", summary="人工补录证伪留证并零额度重算")
+async def patch_hotspot_manual_evidence(verification_id: str, req: ManualEvidencePatchRequest):
+    license_service.require_active("补录站外热点人工留证")
+    try:
+        return hotspot_verify_service.update_manual_evidence(
+            verification_id, req.manual_evidence, hints_override=req.hints_override,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))

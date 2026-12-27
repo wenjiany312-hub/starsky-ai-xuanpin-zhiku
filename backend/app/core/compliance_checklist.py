@@ -272,3 +272,80 @@ def to_markdown(result: Dict[str, Any]) -> List[str]:
             L.append("- 目的国清关：" + "；".join(docs["import"]))
         L.append("")
     return L
+
+
+def evaluate_five_dim_ruler(
+    market: str = "US",
+    text: str = "",
+    *,
+    keyword: str = "",
+    attributes: Optional[Dict[str, Any]] = None,
+    overrides: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """P0-3-8 增量封装：将双清单初筛结果投影为五维四色灯（商标/外观/发明/图片权属/合规声明准入）与 fix_required 门禁。"""
+    from app.core import sampling_prd as sp_mod
+
+    base = evaluate(market=market, text=text, attributes=attributes, keyword=keyword)
+    traps = base.get("trademark_traps") or []
+    listing_hits = base.get("listing_items") or []
+    import_hits = base.get("customs_import_items") or []
+    export_hits = base.get("customs_export_items") or []
+    all_hits = listing_hits + export_hits + import_hits
+
+    has_red_claim = any(x.get("light") == "red" for x in all_hits)
+    has_any_claim = bool(all_hits)
+    claim_changes = _dedupe([str(x.get("action") or x.get("title") or "") for x in all_hits])
+    trap_terms = _dedupe([str(t.get("term") or "") for t in traps])
+
+    dims: Dict[str, Dict[str, Any]] = {
+        "trademark": {
+            "light": "orange" if traps else "yellow",
+            "summary": (
+                f"命中 {len(traps)} 个通用商标陷阱词（{'、'.join(trap_terms[:5])}），需替换为通用描述词并完成官方商标库核查"
+                if traps else "未命中内置陷阱词，但尚未完成官方商标库核验，留黄灯"
+            ),
+            "blacklist_terms": trap_terms,
+            "required_changes": [f"文案/标题禁用注册商标词：{', '.join(trap_terms[:5])}"] if traps else [],
+        },
+        "design_patent": {
+            "light": "yellow",
+            "image_reverse_search_done": False,
+            "summary": "尚未完成逐图外观专利反搜，严禁标 0 命中/无风险",
+        },
+        "utility_patent": {
+            "light": "yellow",
+            "summary": "尚未完成官方发明专利结构检索，留黄灯待核验",
+        },
+        "image_ownership": {
+            "light": "orange",
+            "image_reuse_forbidden": True,
+            "summary": "默认禁止复用 1688/竞品图片，须独立实拍或取得书面版权授权",
+        },
+        "compliance_claims_access": {
+            "light": "red" if has_red_claim else ("orange" if has_any_claim else "yellow"),
+            "summary": (
+                f"命中 {len(all_hits)} 项上架/进出口合规专项（{'、'.join(_dedupe([str(x.get('title') or '') for x in all_hits])[:4])}）"
+                if has_any_claim else "未命中特殊品类触发词，仍需完成类目声明与标签自查"
+            ),
+            "required_changes": claim_changes[:8],
+        },
+    }
+
+    if isinstance(overrides, dict):
+        ov_dims = overrides.get("dimensions") if isinstance(overrides.get("dimensions"), dict) else {}
+        for dkey, dval in ov_dims.items():
+            if dkey in dims and isinstance(dval, dict):
+                dims[dkey] = {**dims[dkey], **dval}
+
+    comp_input: Dict[str, Any] = {
+        "dimensions": dims,
+        "required_changes": list((overrides or {}).get("required_changes") or []),
+        "compliance_blacklist_terms": _dedupe(
+            trap_terms + list((overrides or {}).get("compliance_blacklist_terms") or [])
+        ),
+    }
+    res = sp_mod.evaluate_compliance_5d(comp_input)
+    res["market"] = base["market"]
+    res["hit_attributes"] = base["hit_attributes"]
+    res["links"] = base["links"]
+    return res

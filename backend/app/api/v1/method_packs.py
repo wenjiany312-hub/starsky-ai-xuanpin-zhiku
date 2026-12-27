@@ -27,6 +27,12 @@ class GenerateRequest(BaseModel):
     text: str = Field(..., description="方法论原文（笔记 / 课程稿 / 帖文 / SKILL.md 全文）")
     name: str = ""
     author: str = ""
+    prefer_rules: bool = False
+
+
+class RenamePackRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=24, description="新的展示名称")
+    attribution_note: str = Field("", max_length=240, description="可选权利与来源说明")
 
 
 class InstallDraftRequest(BaseModel):
@@ -90,11 +96,20 @@ async def delete_pack(pack_id: str):
     return {"deleted": pack_id}
 
 
-@router.post("/generate", summary="把方法论原文编译成方法包草稿（不落盘，先核对）")
-async def generate(req: GenerateRequest):
-    license_service.require_active("用模型编译方法论")
+@router.patch("/{pack_id}/rename", summary="安全修改自导入方法包展示名（保留内部原始出处与权利核查元数据）")
+async def rename_pack(pack_id: str, req: RenamePackRequest):
+    license_service.require_active("编辑自定义方法论展示名")
     try:
-        return await mps.generate_from_text(req.text, name=req.name, author=req.author)
+        return _public(method_pack_service.rename_user_pack(pack_id, req.name, attribution_note=req.attribution_note))
+    except PackError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/generate", summary="把方法论原文编译成方法包草稿（不落盘，先核对；模型不可用时自动提供本地规则兜底）")
+async def generate(req: GenerateRequest):
+    license_service.require_active("生成自定义选品方案")
+    try:
+        return await mps.generate_from_text(req.text, name=req.name, author=req.author, prefer_rules=req.prefer_rules)
     except PackError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 

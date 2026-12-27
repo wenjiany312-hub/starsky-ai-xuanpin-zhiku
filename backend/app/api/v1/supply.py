@@ -98,7 +98,7 @@ async def factory_score(req: FactoryScoreRequest):
                                     "min_price": d.get("min_price"), "begin_amount": d.get("begin_amount"),
                                     "sale_num": d.get("sale_num")}
     result["improvement_suggestions"] = factory_mod.improvement_suggestions(
-        None, offers=factory_mod.extract_offers(res.data))
+        None, offers=factory_mod.extract_offers(res.data), category_hint=req.keyword)
     return result
 
 

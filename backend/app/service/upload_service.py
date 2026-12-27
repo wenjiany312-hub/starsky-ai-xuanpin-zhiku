@@ -7,11 +7,13 @@
 import csv
 import datetime
 import io
+import json
 import re
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from app.core import demand_growth_guard as dgg
 from app.core.config import settings
 from app.core.facts import _f, clean_asin
 from app.core.jsonio import lock_for, read_json, write_json
@@ -31,7 +33,11 @@ _ALIASES: Dict[str, List[str]] = {
     "listed_date": ["上架时间", "上架日期", "available date", "first available", "date first available", "listing date"],
     "listed_age_days": ["上架天数", "listed_age_days", "days on market"],
     "keyword": ["keyword", "关键词", "搜索词", "search term"],
-    "search_volume": ["搜索量", "月搜索量", "周搜索量", "search volume", "searches"],
+    "search_volume": [
+        "搜索量", "月搜索量", "周搜索量", "search volume", "search_volume",
+        "monthly_search_volume", "weekly_search_volume", "monthly search volume",
+        "weekly search volume", "searches",
+    ],
 }
 
 
@@ -72,7 +78,35 @@ def _rows_from_bytes(name: str, data: bytes) -> List[List[Any]]:
             raise ValueError("无法识别文件编码")
         dialect = csv.excel_tab if suffix == ".tsv" or text.count("\t") > text.count(",") else csv.excel
         return [r for _, r in zip(range(_MAX_ROWS + 50), csv.reader(io.StringIO(text), dialect))]
-    raise ValueError("只支持 .csv / .tsv / .xlsx")
+    if suffix == ".json":
+        text = None
+        for enc in ("utf-8-sig", "gb18030"):
+            try:
+                text = data.decode(enc)
+                break
+            except UnicodeDecodeError:
+                continue
+        if text is None:
+            raise ValueError("无法识别 JSON 编码")
+        try:
+            payload = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"JSON 解析失败：{exc.msg}") from exc
+        if isinstance(payload, dict):
+            for key in ("items", "products", "rows", "records", "data"):
+                if isinstance(payload.get(key), list):
+                    payload = payload[key]
+                    break
+            else:
+                payload = [payload]
+        if not isinstance(payload, list) or not payload:
+            raise ValueError("JSON 顶层应为非空对象数组")
+        objs = [x for x in payload[:_MAX_ROWS] if isinstance(x, dict)]
+        if not objs:
+            raise ValueError("JSON 数组中没有有效对象行")
+        headers = list(dict.fromkeys(str(k) for obj in objs[:50] for k in obj.keys()))
+        return [headers] + [[obj.get(h) for h in headers] for obj in objs]
+    raise ValueError("只支持 .csv / .tsv / .xlsx / .xlsm / .json")
 
 
 def _header_row(rows: List[List[Any]]) -> int:
@@ -101,9 +135,11 @@ class UploadService:
         mapping = _map_headers(rows[h])
         if not mapping:
             raise ValueError("没识别出任何已知列（需要 ASIN/价格/评论数/月销量 等表头）")
+        data_rows = rows[h + 1:h + 1 + _MAX_ROWS]
+        formula_scan = dgg.scan_formula_errors(data_rows)
         records: List[Dict[str, Any]] = []
         today = datetime.date.today()
-        for r in rows[h + 1:h + 1 + _MAX_ROWS]:
+        for r in data_rows:
             if not any(c not in (None, "") for c in r):
                 continue
             rec: Dict[str, Any] = {}
@@ -134,8 +170,14 @@ class UploadService:
         has_comp_cols = any(f in mapping for f in ("price", "review_count", "monthly_orders"))
         is_comp = any(r.get("asin") for r in records) or (has_comp_cols and "keyword" not in mapping)
         kind = "competitors" if is_comp else "keywords"
+        row_check = dgg.validate_product_row_count(len(records), len(data_rows))
+        warnings = list(formula_scan["warnings"]) + list(row_check["warnings"])
         meta = {"id": uid, "filename": safe, "rows": len(records), "kind": kind,
                 "columns": {k: str(rows[h][i]) for k, i in mapping.items()},
+                "formula_error_count": formula_scan["formula_error_count"],
+                "formula_error_samples": formula_scan["samples"],
+                "valid_product_rows": row_check["valid_product_rows"],
+                "warnings": warnings,
                 "uploaded_at": datetime.datetime.now().isoformat(timespec="seconds")}
         write_json(self.dir / uid / "records.json", {"meta": meta, "records": records})
         with lock_for(self.index):  # 读-改-写要在同一把锁里，并发上传才不会丢索引
@@ -161,8 +203,28 @@ class UploadService:
         recs = sorted(data["records"], key=lambda r: -(r.get("monthly_orders") or 0))
         return {"source": "upload", "upload_id": upload_id,
                 "market_structure": {"visible_asin_count": None},
-                "top_competitors": [{k: r.get(k) for k in ("asin", "price", "rating", "review_count",
+                "top_competitors": [{k: r.get(k) for k in ("asin", "title", "brand", "price", "rating", "review_count",
                                                             "monthly_orders", "listed_age_days")} for r in recs]}
+
+    def as_keyword_payload(self, upload_id: str) -> Optional[Dict[str, Any]]:
+        """提取上传关键词表中的核心词与搜索量，辅助主流程分析而不静默丢弃。"""
+        data = self.load(upload_id)
+        if not data or data["meta"]["kind"] != "keywords":
+            return None
+        recs = [r for r in (data.get("records") or []) if r.get("keyword")]
+        if not recs:
+            return None
+        recs.sort(key=lambda r: -(r.get("search_volume") or 0))
+        top = recs[0]
+        return {
+            "source": "upload",
+            "upload_id": upload_id,
+            "filename": (data.get("meta") or {}).get("filename"),
+            "top_keyword": top.get("keyword"),
+            "search_volume": top.get("search_volume"),
+            "keywords": [{"keyword": r.get("keyword"), "search_volume": r.get("search_volume")} for r in recs[:20]],
+            "warnings": (data.get("meta") or {}).get("warnings") or [],
+        }
 
 
 upload_service = UploadService()

@@ -68,7 +68,7 @@ def _f(value: Any, default: Optional[float] = None) -> Optional[float]:
 def profit(price: Any, cost_cny: Any, head_cny: Any = 0.0, *, fba: Any = 0.0,
            commission: Any = 0.15, discount: Any = 0.0, rate: Any = 7.2,
            target_profit: Any = 5.0) -> Dict[str, Any]:
-    """单件经济：到岸成本、净售价、佣金、净利、毛利率、ROI、最低售价、采购上限、120% 定价。"""
+    """单件经济：到岸成本、净售价、佣金、广告前贡献、毛利率、ROI、最低售价、采购上限、120% 定价。"""
     price_f, cost_f = _f(price), _f(cost_cny)
     if price_f is None or price_f <= 0:
         return {"ok": False, "missing": "售价"}
@@ -264,20 +264,20 @@ def decide(inp: Dict[str, Any], t: Optional[Dict[str, Any]] = None) -> Dict[str,
         roi, net = pf.get("roi"), pf.get("profit")
         ok = (roi is not None and roi >= th["roi_pass_min"] and net is not None
               and net > th["profit_pass_usd"]) or (net is not None and net > th["profit_relax_usd"])
-        parts = [f"净利 ${net:+.2f}/件" if net is not None else "净利 —",
+        parts = [f"广告前贡献 ${net:+.2f}/件" if net is not None else "广告前贡献 —",
                  f"ROI {roi * 100:.0f}%" if roi is not None else "ROI —",
                  f"最低售价 ${pf['price_min']:.2f}" if pf.get("price_min") is not None else "",
                  f"采购上限 ¥{pf['cost_max_cny']:.2f}" if pf.get("cost_max_cny") is not None else ""]
         notes = []
         if not ok:
-            notes.append(f"低于利润线（ROI {th['roi_pass_min'] * 100:g}% 且净利 > ${th['profit_pass_usd']:g}，"
-                         f"或净利 > ${th['profit_relax_usd']:g}）")
+            notes.append(f"低于利润线（ROI {th['roi_pass_min'] * 100:g}% 且广告前贡献 > ${th['profit_pass_usd']:g}，"
+                         f"或广告前贡献 > ${th['profit_relax_usd']:g}）")
         if price_f is not None and price_f < th["price_floor_usd"]:
             notes.append(f"售价 ${price_f:.2f} 低于初筛线 ${th['price_floor_usd']:g}")
         if inp.get("profit_estimated"):
             notes.append(f"{inp['profit_estimated']}是估的，别当承诺")
         gates.append(_gate(3, GATE_NAMES[2], _status(ok), "；".join(p for p in parts if p),
-                           f"ROI ≥ {th['roi_pass_min'] * 100:g}% 且净利 > ${th['profit_pass_usd']:g}，或净利 > ${th['profit_relax_usd']:g}",
+                           f"ROI ≥ {th['roi_pass_min'] * 100:g}% 且广告前贡献 > ${th['profit_pass_usd']:g}，或广告前贡献 > ${th['profit_relax_usd']:g}",
                            "；".join(notes),
                            "砍采购价 / 抬售价 / 减头程，三选一，重算到过线"))
 
@@ -383,6 +383,9 @@ def decide(inp: Dict[str, Any], t: Optional[Dict[str, Any]] = None) -> Dict[str,
         todo.append("竞品数字来自自动筛查（关键词样本）：按「消费者会不会犹豫 / 爆了拿谁对比」人工确认 3–10 个同特征竞品，置信度才能到「高」")
     if anomalies:
         todo.append("逐条核查运营异常：合并评论、刷评、站外、品牌流量、老代新、烧广告")
+    compat_pending = _flag(inp.get("compat_pending"))
+    if compat_pending:
+        todo.append("待核物理兼容性（逆向线索需实测接口/孔径/内净尺寸，核实前勿直接下大货）")
     return {
         "mode": "gates",
         "method": "六道门风控定档",
@@ -403,6 +406,7 @@ def decide(inp: Dict[str, Any], t: Optional[Dict[str, Any]] = None) -> Dict[str,
         "peer_count": peer_count,
         "peer_auto": peer_auto,
         "anomalies": anomalies,
+        "compat_pending": bool(compat_pending),
     }
 
 
@@ -451,6 +455,16 @@ def from_facts(facts: Dict[str, Any], params: Optional[Dict[str, Any]] = None,
 
     pf = profit(price, cost_cny, head_cny or 0.0, fba=fba or 0.0, commission=commission,
                 discount=discount, rate=rate, target_profit=th["profit_pass_usd"])
+    if facts.get("economics_status") == "ok":
+        cm = facts["cost_model"]
+        net = facts["net_profit_usd"]
+        landed = facts["purchase_cost_usd"] + facts["freight_usd"] + sum(
+            abs(item["amount_usd"]) for item in cm["line_items"] if item["key"] == "duty")
+        pf = {"ok": True, "profit": net, "roi": net / landed if landed else None,
+              "margin": facts["gross_margin_pct"] / 100, "landed": landed,
+              "cost_max_cny": cm["summary"]["cost_ceiling_cny"]}
+    elif facts.get("economics_status"):
+        pf = {"ok": False, "missing": "有效精算"}
     estimated = [*([x for x in (facts.get("economics_estimated") or []) if x in ("FBA 配送费", "头程运费")])]
 
     # 体量：站内头部月销优先取参数，其次取数据层已经算好的头部月销，最后取头部竞品样本最大值（代理指标）
@@ -511,6 +525,7 @@ def from_facts(facts: Dict[str, Any], params: Optional[Dict[str, Any]] = None,
         "first_batch": (fb.get("qty") if fb.get("ok") else None),
         "cost_cny": cost_cny,
         "rate": rate,
+        "compat_pending": p.get("compat_pending"),
     }
     out = decide(inp, t)
     out["inputs"] = inp

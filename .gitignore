@@ -9,9 +9,14 @@ method_packs/user/
 .venv/
 venv/
 node_modules/
+/dist/
+.superpowers/
 __pycache__/
 *.pyc
 *.log
 
 # 系统杂项
 .DS_Store
+
+.local-beta/
+/cover-image/
